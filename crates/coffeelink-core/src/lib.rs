@@ -2,6 +2,7 @@
 
 pub mod boisson;
 pub mod catalogue;
+pub mod compteurs;
 pub mod ecam;
 pub mod grains;
 pub mod monitor;
@@ -9,6 +10,7 @@ pub mod parametres;
 pub mod photo;
 pub mod recettes;
 pub mod session;
+pub mod sommes;
 pub mod taches;
 
 use base64::Engine as _;

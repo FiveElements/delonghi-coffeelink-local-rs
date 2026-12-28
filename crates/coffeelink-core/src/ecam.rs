@@ -113,6 +113,16 @@ pub fn valeur_datapoint(trame: &[u8], secondes: u32) -> String {
     crate::encoder_base64(&octets)
 }
 
+/// Les octets d'une réponse, jusqu'à la fin qu'elle annonce. `None` si ce n'est pas une trame.
+///
+/// Sans contrôle d'intégrité : c'est de quoi la montrer, jamais de quoi la croire.
+pub fn octets_bruts(valeur: &str) -> Option<Vec<u8>> {
+    let mut octets = crate::decoder_base64(valeur).ok()?;
+    let (Some(0xd0 | 0x0d), Some(&annonce)) = (octets.first(), octets.get(1)) else { return None };
+    octets.truncate(usize::from(annonce) + 1);
+    (octets.len() >= 3).then_some(octets)
+}
+
 pub fn hexa(octets: &[u8]) -> String {
     let mut texte = String::with_capacity(octets.len() * 3);
     for (i, octet) in octets.iter().enumerate() {

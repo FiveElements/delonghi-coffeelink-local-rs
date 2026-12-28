@@ -103,6 +103,11 @@ const LIBELLES: [(u8, &str, &str, &str); 28] = [
     (235, "Recette perso 6", "cstm_recipe_06", "perso"),
 ];
 
+/// Libellé et nom d'une boisson connue, même si aucun modèle en service ne la prépare.
+pub fn libelle(id: u8) -> Option<(&'static str, &'static str)> {
+    LIBELLES.iter().find(|(connue, ..)| *connue == id).map(|&(_, libelle, slug, _)| (libelle, slug))
+}
+
 /// La boisson préparée avec la configuration de grains active.
 const GRAINS: &str = "bs_recipe_01";
 

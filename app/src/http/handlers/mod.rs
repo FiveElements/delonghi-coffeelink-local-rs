@@ -16,6 +16,7 @@ pub mod etat;
 pub mod grains;
 pub mod recettes;
 pub mod statistiques;
+pub mod systeme;
 
 /// La machine visée ; celle par défaut si le paramètre manque.
 #[laravel::query]

@@ -1,5 +1,6 @@
 mod app;
 mod boissons;
+mod compteurs;
 pub mod config;
 mod enregistrement;
 mod grains;
