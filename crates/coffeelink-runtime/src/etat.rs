@@ -130,6 +130,8 @@ pub(crate) struct EtatMachine {
     pub file: File,
     pub enregistrements: u64,
     pub monitor: Option<MonitorDate>,
+    /// La dernière réponse à une commande, telle quelle : sa date et ses octets.
+    pub derniere_reponse: Option<(u64, String)>,
     pub journal: Journal,
 }
 

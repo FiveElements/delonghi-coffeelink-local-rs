@@ -1,7 +1,7 @@
 use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
-use crate::http::handlers::{boissons, commande, ecoute, etat, grains, recettes, statistiques};
+use crate::http::handlers::{boissons, commande, ecoute, etat, grains, profils, recettes, reglages, statistiques};
 
 pub fn routes(route: &mut Router) {
     route.get("/status", etat::show);
@@ -14,6 +14,12 @@ pub fn routes(route: &mut Router) {
     route.post("/beverages/import", boissons::lire);
     route.get("/profiles", boissons::profils);
     route.post("/profiles/import", boissons::lire_profils);
+    route.post("/profiles/name", profils::nommer);
+    route.post("/profiles/favorites", profils::favoris);
+    route.get("/settings", reglages::index);
+    route.post("/settings", reglages::lire);
+    route.post("/settings/write", reglages::ecrire);
+    route.post("/monitormode", reglages::mode);
     route.get("/model", boissons::modele);
     route.post("/model", boissons::lire_modele);
     route.post("/readall", boissons::tout_lire);

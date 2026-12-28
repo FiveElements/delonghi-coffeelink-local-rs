@@ -35,6 +35,8 @@ struct Demande {
     recipe_id: Option<String>,
     params: Option<Vec<Parametre>>,
     task_id: Option<String>,
+    /// L'emplacement personnel où transférer une recette.
+    slot: Option<u8>,
 }
 
 pub async fn store(
@@ -59,6 +61,14 @@ pub async fn store(
         }),
         "dispense" => preparer(&runtime, base, machine, demande).await,
         "selectBean" => Ok(super::grains::commander(&runtime, machine, &request)),
+        "saveToProfile" => {
+            let params = demande.params.unwrap_or_default();
+            super::profils::enregistrer(&runtime, base, machine, demande.beverage_id, demande.profile_id, params).await
+        }
+        "transferToSlot" => {
+            let recette = demande.recipe_id.as_deref();
+            super::profils::transferer(&runtime, base, machine, recette, demande.slot, demande.profile_id).await
+        }
         "selectProfile" => choisir_profil(&runtime, base, machine, demande.profile_id).await,
         _ => Ok(erreur(StatusCode::BAD_REQUEST, "action inconnue")),
     }

@@ -392,7 +392,10 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
         e.file.reponse_recue(ecam::MONITOR, millis());
         return;
     }
-    if crate::grains::recevoir(machine, e, nom, valeur) {
+    if nom == "data_response" {
+        e.derniere_reponse = ecam::brut(valeur).map(|hex| (millis(), hex));
+    }
+    if crate::grains::recevoir(machine, e, nom, valeur) || crate::reglages::recevoir(machine, e, nom, valeur) {
         return;
     }
     if nom != "data_response" {

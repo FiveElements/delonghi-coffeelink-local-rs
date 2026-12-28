@@ -16,6 +16,7 @@ mod device;
 mod etat;
 mod grains;
 mod machine;
+mod reglages;
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::Sender;
@@ -23,12 +24,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub use boissons::Envoi;
+pub use coffeelink_core::ecam;
 pub use coffeelink_core::ecam::Generation;
 pub use coffeelink_core::grains as protocole_grains;
+use coffeelink_core::parametres;
 pub use coffeelink_core::photo;
 pub use coffeelink_core::taches::Enfilee;
 pub use coffeelink_core::taches::{Attente, DELAI_REPONSE, Genre, Pas, Rang, Tache};
-use coffeelink_core::{ecam, parametres};
 use tokio::sync::watch;
 
 pub use depot::{Contenu, Donnee};

@@ -14,7 +14,9 @@ pub mod commande;
 pub mod ecoute;
 pub mod etat;
 pub mod grains;
+pub mod profils;
 pub mod recettes;
+pub mod reglages;
 pub mod statistiques;
 
 /// La machine visée ; celle par défaut si le paramètre manque.

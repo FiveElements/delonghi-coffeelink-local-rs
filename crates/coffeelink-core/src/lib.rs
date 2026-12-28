@@ -7,9 +7,12 @@ pub mod grains;
 pub mod monitor;
 pub mod parametres;
 pub mod photo;
+pub mod profils;
 pub mod recettes;
+pub mod reglages;
 pub mod session;
 pub mod taches;
+pub mod transfert;
 
 use base64::Engine as _;
 use base64::alphabet::STANDARD;
