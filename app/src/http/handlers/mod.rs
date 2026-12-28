@@ -14,6 +14,10 @@ pub mod commande;
 pub mod ecoute;
 pub mod etat;
 pub mod grains;
+pub mod jetons;
+pub mod liaison;
+pub mod machines;
+pub mod mcp;
 pub mod profils;
 pub mod recettes;
 pub mod reglages;
@@ -26,11 +30,18 @@ pub struct Cible {
 }
 
 fn refuser(refus: &Refus) -> Response {
-    let statut = match refus {
-        Refus::MachineInconnue(_) => StatusCode::NOT_FOUND,
-        Refus::Impossible(_) => StatusCode::CONFLICT,
-    };
-    erreur(statut, &refus.to_string())
+    match refus {
+        // Le drapeau dit à l'interface d'oublier la machine qu'elle avait retenue.
+        Refus::MachineInconnue(_) => {
+            let corps = json!({ "error": refus.to_string(), "unknownMachine": true });
+            (StatusCode::NOT_FOUND, Json(corps)).into_response()
+        }
+        Refus::Impossible(_) => erreur(StatusCode::CONFLICT, &refus.to_string()),
+    }
+}
+
+fn inconnue(id: &str) -> Response {
+    refuser(&Refus::MachineInconnue(id.to_owned()))
 }
 
 /// Ce que la base sait des boissons d'une machine, ou la réponse qui dit qu'elle est inconnue.
@@ -40,7 +51,7 @@ async fn charger(
     machine: Option<&str>,
 ) -> laravel::Result<Result<Lu, Response>> {
     let id = match runtime.identifiant(machine) {
-        Ok(id) => id.to_owned(),
+        Ok(id) => id,
         Err(refus) => return Ok(Err(refuser(&refus))),
     };
     Ok(Ok(task::spawn_blocking(move || Lu::charger(&base, &id)).await??))

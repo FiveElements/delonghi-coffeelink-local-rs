@@ -1,6 +1,29 @@
-/* L'ordre compte : remise à zéro, composants, puis thème. Les polices sont livrées avec le thème,
-   donc aucun appel sortant : cette interface tourne sur un réseau sans Internet. */
-@import '@astryxdesign/theme-neutral/fonts.css';
+/* L'ordre compte : remise à zéro, composants, puis thème. Les polices sont livrées avec
+   l'application : elle tourne sur un réseau sans Internet. */
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow/latin-700.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-700.css';
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
-@import '@astryxdesign/theme-neutral/theme.css';
+@import '../theme/genere/coffeelink.css';
+
+/* L'état collé en haut et la barre du bas ne cachent pas ce que le clavier vient d'atteindre. */
+[role='main'] {
+    scroll-padding-block: 13rem 5rem;
+}
+
+/* Changement de page en fondu court ; immédiat pour qui demande moins de mouvement. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none;
+    }
+}

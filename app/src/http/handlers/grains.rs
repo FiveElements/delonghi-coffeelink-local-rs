@@ -24,9 +24,9 @@ pub const CORPS: usize = 64 * 1024;
 
 #[laravel::query]
 pub struct Designation {
-    machine: Option<String>,
-    id: Option<String>,
-    index: Option<i64>,
+    pub(super) machine: Option<String>,
+    pub(super) id: Option<String>,
+    pub(super) index: Option<i64>,
 }
 
 pub async fn page(runtime: Inject<Runtime>) -> Page {
@@ -102,7 +102,7 @@ async fn en_base<T: Send + 'static>(
     f: impl FnOnce(&DonneesMachine<'_>) -> coffeelink_store::Result<T> + Send + 'static,
 ) -> laravel::Result<Result<T, Response>> {
     let id = match runtime.identifiant(machine) {
-        Ok(id) => id.to_owned(),
+        Ok(id) => id,
         Err(refus) => return Ok(Err(refuser(&refus))),
     };
     Ok(Ok(task::spawn_blocking(move || f(&base.machine(id))).await??))
@@ -184,7 +184,7 @@ pub async fn index(
         Ok(seuil) => seuil,
         Err(refus) => return Ok(refuser(&refus)),
     };
-    let id = runtime.identifiant(machine).unwrap_or_default().to_owned();
+    let id = runtime.identifiant(machine).unwrap_or_default();
     let mut tableau = match en_base(&runtime, base, machine, move |m| grains::tableau(m, seuil)).await? {
         Ok(tableau) => tableau,
         Err(refus) => return Ok(refus),

@@ -80,6 +80,9 @@ impl Runtime {
     ///
     /// Comme [`Runtime::demander`].
     pub fn choisir_grain(&self, id: Option<&str>, emplacement: Emplacement) -> Result<Enfilee, Refus> {
+        // La même machine pour la commande et sa vérification, même si celle par défaut change.
+        let machine = self.identifiant(id)?;
+        let id = Some(machine.as_str());
         let index = emplacement.index();
         let enfilee =
             self.demander(id, commande(format!("Choix du profil {index}"), &grains::selection(emplacement)))?;
@@ -100,9 +103,11 @@ impl Runtime {
         reglages: Reglages,
         visible: bool,
     ) -> Result<Enfilee, Refus> {
-        if self.machine(id)?.config.generation == Generation::Striker {
+        let machine = self.machine(id)?;
+        if machine.etat().generation == Generation::Striker {
             return Err(Refus::Impossible("écriture d'un profil non prise en charge sur une machine Striker".into()));
         }
+        let id = Some(machine.config.id.as_str());
         let index = emplacement.index();
         let geste = if visible { "Écriture" } else { "Suppression" };
         let trame = grains::ecriture(emplacement, nom, reglages, visible);
@@ -117,7 +122,8 @@ impl Runtime {
     ///
     /// Si la machine est inconnue.
     pub fn seuil_affinage(&self, id: Option<&str>) -> Result<u32, Refus> {
-        Ok(match self.machine(id)?.config.generation {
+        let generation = self.machine(id)?.etat().generation;
+        Ok(match generation {
             Generation::Classic => 5,
             Generation::Striker => 3,
         })

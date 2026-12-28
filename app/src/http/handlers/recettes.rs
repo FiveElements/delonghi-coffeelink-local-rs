@@ -115,7 +115,7 @@ pub(super) async fn lister(
     base: Inject<Base>,
     machine: Option<&str>,
 ) -> laravel::Result<Vec<Recette>> {
-    let Ok(id) = runtime.identifiant(machine).map(str::to_owned) else { return Ok(Vec::new()) };
+    let Ok(id) = runtime.identifiant(machine) else { return Ok(Vec::new()) };
     Ok(task::spawn_blocking(move || base.machine(id).recettes()).await??)
 }
 
@@ -125,7 +125,7 @@ async fn ecrire(
     machine: Option<&str>,
     f: impl FnOnce(&coffeelink_store::DonneesMachine<'_>) -> coffeelink_store::Result<()> + Send + 'static,
 ) -> laravel::Result<()> {
-    let Ok(id) = runtime.identifiant(machine).map(str::to_owned) else { return Ok(()) };
+    let Ok(id) = runtime.identifiant(machine) else { return Ok(()) };
     Ok(task::spawn_blocking(move || f(&base.machine(id))).await??)
 }
 

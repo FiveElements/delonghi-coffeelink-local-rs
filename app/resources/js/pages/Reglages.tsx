@@ -4,13 +4,15 @@ import { Card } from '@astryxdesign/core/Card';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Slider } from '@astryxdesign/core/Slider';
 import { StackItem } from '@astryxdesign/core/Stack';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
+import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 
 import { useActions } from '../actions';
@@ -29,6 +31,12 @@ import {
     type Reglage,
     type Reglages as Reponse,
 } from '../reglages';
+
+const COLONNES = { minWidth: 300, max: 3 };
+
+/** Le temps de lire la base : des fiches de la hauteur ordinaire. */
+const ATTENTE = [0, 1, 2];
+const HAUTEUR_FICHE = 248;
 
 const PERSISTANT =
     "La valeur est écrite dans la machine et y reste après l'extinction. Elle est relue ensuite, pour vérifier.";
@@ -82,6 +90,7 @@ function Valeur({
             </Text>
             <Button
                 label={`Écrire ${label}`}
+                variant="primary"
                 isDisabled={refus !== null}
                 tooltip={refus ?? undefined}
                 onClick={() => onEcrire(choisie)}
@@ -145,18 +154,21 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
     return (
         <VStack gap={6}>
             {[echec, erreur].map((e) => e && <Banner key={e} status="error" title="Demande refusée" description={e} />)}
-            <HStack gap={3} vAlign="center" wrap="wrap">
+            <HStack gap={4} justify="between" vAlign="center" wrap="wrap">
+                <VStack>
+                    <Heading level={2}>Dans la machine</Heading>
+                    {donnees?.modelName && <Text color="secondary">{donnees.modelName}</Text>}
+                </VStack>
                 <Button
                     label="Lire les réglages"
-                    variant={inconnu ? 'secondary' : 'primary'}
+                    icon={<Icon icon={RefreshCw} />}
                     isLoading={occupe}
                     isDisabled={machine.probleme !== null}
+                    tooltip={machine.probleme ?? undefined}
                     onClick={() => void agir(() => poster('settings'))}
                 />
-                {donnees?.modelName && <Text color="secondary">Modèle : {donnees.modelName}</Text>}
             </HStack>
             <Avancement machine={machine} />
-            {!donnees && !erreur && <ProgressBar label="Chargement des réglages" value={0} isIndeterminate />}
             {inconnu && (
                 <Banner
                     status="info"
@@ -172,13 +184,16 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                     }
                 />
             )}
-            <Grid columns={{ minWidth: 300 }} gap={4}>
+            <Grid columns={COLONNES} gap={4}>
+                {!donnees &&
+                    !erreur &&
+                    ATTENTE.map((i) => <Skeleton key={i} index={i} height={HAUTEUR_FICHE} radius={4} />)}
                 {proposes.map((r) => {
                     const difference = occupe ? null : ecart(envois[r.addr], r);
                     return (
                         <Card key={r.addr}>
                             <VStack gap={4}>
-                                <Heading level={2}>{r.label}</Heading>
+                                <Heading level={3}>{r.label}</Heading>
                                 {r.bits ? (
                                     <Options
                                         reglage={r}

@@ -4,6 +4,7 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Slider } from '@astryxdesign/core/Slider';
@@ -12,6 +13,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
+import { Square } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -156,7 +158,8 @@ export function Editeur({
                             {onArreter && (
                                 <Button
                                     label="Arrêter la préparation en cours"
-                                    variant="destructive"
+                                    variant="arret"
+                                    icon={<Icon icon={Square} fill="currentColor" />}
                                     onClick={onArreter}
                                 />
                             )}

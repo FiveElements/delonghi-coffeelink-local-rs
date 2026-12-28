@@ -173,7 +173,7 @@ pub(super) async fn enregistrer(
         Ok(lu) => lu,
         Err(refus) => return Ok(refus),
     };
-    let sommes: Option<Value> = match runtime.identifiant(machine).map(str::to_owned) {
+    let sommes: Option<Value> = match runtime.identifiant(machine) {
         Ok(id) => task::spawn_blocking(move || base.machine(id).meta("checksums")).await??,
         Err(refus) => return Ok(refuser(&refus)),
     };

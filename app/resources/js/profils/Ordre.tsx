@@ -1,6 +1,8 @@
 import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 
 import { Fenetre } from '../grains/Fenetre';
@@ -50,17 +52,17 @@ export function Ordre({ profil, interdit, onFermer, onEcrire }: Props) {
                                     size="sm"
                                     isDisabled={i === 0}
                                     onClick={() => setOrdre(deplacer(ordre, i, -1))}
-                                >
-                                    ↑
-                                </Button>
+                                    isIconOnly
+                                    icon={<Icon icon={ArrowUp} />}
+                                />
                                 <Button
                                     label={`Descendre ${nomFavorite(f)}`}
                                     size="sm"
                                     isDisabled={i === ordre.length - 1}
                                     onClick={() => setOrdre(deplacer(ordre, i, 1))}
-                                >
-                                    ↓
-                                </Button>
+                                    isIconOnly
+                                    icon={<Icon icon={ArrowDown} />}
+                                />
                             </HStack>
                         }
                     />

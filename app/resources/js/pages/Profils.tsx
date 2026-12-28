@@ -1,15 +1,17 @@
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
+import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
+import { ArrowDownToLine, ListOrdered, Pencil, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 
 import { useActions, type Actions } from '../actions';
@@ -36,6 +38,12 @@ import { Transfert } from '../profils/Transfert';
 const PERSISTANT = "L'écriture reste dans la machine. Elle est relue ensuite : ce qui s'affiche alors vient d'elle.";
 const SANS_DESSIN =
     "Le dessin actuel est inconnu et serait remplacé : lire d'abord les noms. Certains emplacements ne le donnent jamais.";
+
+const COLONNES = { minWidth: 280, max: 3 };
+
+/** Le temps de lire la base : des fiches de la hauteur ordinaire. */
+const ATTENTE = [0, 1, 2, 3, 4];
+const HAUTEUR_FICHE = 168;
 
 const LECTURES = [
     { value: 'all', label: 'Tout' },
@@ -190,21 +198,31 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
             {[echec, profils.erreur ?? recettes.erreur].map(
                 (e) => e && <Banner key={e} status="error" title="Demande refusée" description={e} />,
             )}
-            <HStack gap={3} vAlign="end" wrap="wrap">
-                <Selector label="À lire" options={LECTURES} value={quoi} onChange={(v) => v && setQuoi(v)} />
-                <Button
-                    label="Lire sur la machine"
-                    variant="primary"
-                    isLoading={machine.file.encours?.rang === 2}
-                    isDisabled={machine.probleme !== null}
-                    onClick={() => void agir(() => poster('profiles/import', { what: quoi }))}
-                />
+            <HStack gap={4} justify="between" vAlign="end" wrap="wrap">
+                <Heading level={2}>Dans la machine</Heading>
+                <HStack gap={3} vAlign="end" wrap="wrap">
+                    <Selector label="À lire" options={LECTURES} value={quoi} onChange={(v) => v && setQuoi(v)} />
+                    <Button
+                        label="Lire sur la machine"
+                        icon={<Icon icon={RefreshCw} />}
+                        tooltip={machine.probleme ?? undefined}
+                        isLoading={machine.file.encours?.rang === 2}
+                        isDisabled={machine.probleme !== null}
+                        onClick={() => void agir(() => poster('profiles/import', { what: quoi }))}
+                    />
+                </HStack>
             </HStack>
             <Avancement machine={machine} />
-            {!donnees && !profils.erreur && <ProgressBar label="Chargement des profils" value={0} isIndeterminate />}
+            {!donnees && !profils.erreur && (
+                <Grid columns={COLONNES} gap={4} role="status" aria-label="Chargement des profils">
+                    {ATTENTE.map((i) => (
+                        <Skeleton key={i} index={i} height={HAUTEUR_FICHE} radius={4} />
+                    ))}
+                </Grid>
+            )}
             {donnees && (
                 <>
-                    <Grid columns={{ minWidth: 280 }} gap={4}>
+                    <Grid columns={COLONNES} gap={4}>
                         {donnees.profiles.map((p) => {
                             const ordre = favorites(p);
                             const refus = refusNommage(p.icon);
@@ -213,8 +231,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                 <Card key={p.id}>
                                     <VStack gap={3}>
                                         <HStack gap={2} vAlign="center" justify="between">
-                                            <Heading level={2}>{nomProfil(p)}</Heading>
-                                            {donnees.active?.id === p.id && <Badge variant="success" label="Actif" />}
+                                            <Heading level={3}>{nomProfil(p)}</Heading>
+                                            {donnees.active?.id === p.id && <Token label="Actif" color="green" />}
                                         </HStack>
                                         {p.name !== `Profil ${p.id}` && (
                                             <Text type="supporting">
@@ -238,6 +256,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                             {nommable && (
                                                 <Button
                                                     label={`Renommer ${nomProfil(p)}`}
+                                                    icon={<Icon icon={Pencil} />}
                                                     variant="ghost"
                                                     isDisabled={refus !== null}
                                                     tooltip={refus ?? undefined}
@@ -259,6 +278,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                             )}
                                             <Button
                                                 label={`Ordre des boissons de ${nomProfil(p)}`}
+                                                icon={<Icon icon={ListOrdered} />}
                                                 variant="ghost"
                                                 isDisabled={interdit !== null || sansOrdre !== null}
                                                 tooltip={interdit ?? sansOrdre ?? undefined}
@@ -300,6 +320,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                                         {nommable && (
                                                             <Button
                                                                 label={`Renommer ${nomEmplacement(e)}`}
+                                                                variant="ghost"
+                                                                icon={<Icon icon={Pencil} />}
                                                                 size="sm"
                                                                 isDisabled={refus !== null}
                                                                 tooltip={refus ?? undefined}
@@ -321,6 +343,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                                         )}
                                                         <Button
                                                             label={`Transférer une recette vers ${nomEmplacement(e)}`}
+                                                            icon={<Icon icon={ArrowDownToLine} />}
                                                             size="sm"
                                                             isDisabled={interdit !== null || !recettes.donnees}
                                                             tooltip={interdit ?? undefined}

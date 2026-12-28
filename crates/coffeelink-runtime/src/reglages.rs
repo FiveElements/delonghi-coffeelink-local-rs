@@ -27,7 +27,7 @@ impl Runtime {
     ///
     /// Si la machine est inconnue.
     pub fn generation(&self, id: Option<&str>) -> Result<Generation, Refus> {
-        Ok(self.machine(id)?.config.generation)
+        Ok(self.machine(id)?.etat().generation)
     }
 
     /// Écrit dans la machine, pour de bon : chaque trame part une seule fois, dans l'ordre donné.

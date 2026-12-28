@@ -1,10 +1,12 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
+import { Coffee } from 'lucide-react';
 import { useState } from 'react';
 
 import { resumer } from '../boissons';
@@ -61,6 +63,7 @@ export function Transfert({ emplacement, recettes, interdit, onFermer, onTransfe
             ) : (
                 <EmptyState
                     isCompact
+                    icon={<Icon icon={Coffee} size="lg" />}
                     title={recettes.length ? 'Aucune recette ne convient' : 'Aucune recette'}
                     description="Les recettes se créent sur la page Boissons."
                 />

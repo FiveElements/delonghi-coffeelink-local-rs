@@ -1,12 +1,15 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Icon } from '@astryxdesign/core/Icon';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
-import { useState, type ReactNode } from 'react';
+import { Plug } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Cadre } from './Cadre';
-import { nomMachine, useEtat, type Vue, type VueMachine } from './etat';
+import { ChoixMachine } from './ChoixMachine';
+import { useEtat, type Vue, type VueMachine } from './etat';
+import { useMachineChoisie } from './machine';
 
 interface Props {
     titre: string;
@@ -19,8 +22,7 @@ interface Props {
 /** Une page qui porte sur une machine à la fois. */
 export function ParMachine({ titre, description, vue: initiale, children }: Props) {
     const { vue, branche } = useEtat(initiale);
-    const [choisie, setChoisie] = useState(initiale.machines[0]?.id);
-    const machine = vue.machines.find((m) => m.id === choisie);
+    const { machine, choisir } = useMachineChoisie(vue.machines);
     const interdit = vue.commandes
         ? (machine?.probleme ?? null)
         : 'Lecture seule : ce serveur refuse les écritures (COFFEELINK_COMMANDES).';
@@ -34,18 +36,19 @@ export function ParMachine({ titre, description, vue: initiale, children }: Prop
                     description="Ce serveur n'écrit rien dans la machine tant que COFFEELINK_COMMANDES vaut false."
                 />
             )}
-            {vue.machines.length > 1 && (
-                <Selector
-                    label="Machine"
-                    options={vue.machines.map((m) => ({ value: m.id, label: nomMachine(m) }))}
-                    value={choisie}
-                    onChange={(id) => id && setChoisie(id)}
-                />
-            )}
+            <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
             {machine?.probleme && (
                 <Banner status="warning" title="Machine injoignable" description={machine.probleme} />
             )}
-            {machine ? children(machine, interdit) : <EmptyState title="Aucune machine" />}
+            {machine
+                ? children(machine, interdit)
+                : vue.machines.length === 0 && (
+                      <EmptyState
+                          icon={<Icon icon={Plug} size="lg" />}
+                          title="Aucune machine"
+                          description="En déclarer une sur la page Machines."
+                      />
+                  )}
         </Cadre>
     );
 }

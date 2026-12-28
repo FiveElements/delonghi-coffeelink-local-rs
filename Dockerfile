@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26-trixie-slim AS interface
+# Les étapes de compilation tournent sur l'architecture de la machine qui construit : l'image arm64
+# est compilée par croisement, sans émulation.
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS interface
 WORKDIR /src/app
 COPY app/package.json app/package-lock.json app/.npmrc ./
 RUN npm ci --no-audit --no-fund
@@ -8,13 +10,27 @@ COPY app/ ./
 RUN npm run build
 
 # Même version que rust-toolchain.toml, absent d'ici : rustup retéléchargerait une chaîne complète.
-FROM rust:1.100-slim-trixie AS serveur
+FROM --platform=$BUILDPLATFORM rust:1.100-slim-trixie AS serveur
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      amd64) cible=x86_64-unknown-linux-gnu paquet=gcc-x86-64-linux-gnu ;; \
+      arm64) cible=aarch64-unknown-linux-gnu paquet=gcc-aarch64-linux-gnu ;; \
+      *) echo "architecture non prévue : $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+ && apt-get update && apt-get install -y --no-install-recommends "$paquet" libc6-dev-"$TARGETARCH"-cross \
+ && rm -rf /var/lib/apt/lists/* && rustup target add "$cible" && echo "$cible" > /cible
+ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+    CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
+    CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
 COPY app/ app/
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target \
-    cargo build --release --locked -p coffeelink && cp target/release/coffeelink /coffeelink
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target,id=target-$TARGETARCH \
+    cargo build --release --locked -p coffeelink --target "$(cat /cible)" \
+ && cp "target/$(cat /cible)/release/coffeelink" /coffeelink && mkdir /vide
 
 FROM debian:trixie-slim
 WORKDIR /app
@@ -25,8 +41,9 @@ COPY --from=serveur /coffeelink /usr/local/bin/coffeelink
 COPY app/resources/views/ resources/views/
 COPY app/public/ public/
 COPY --from=interface /src/app/public/build/ public/build/
+COPY --from=serveur --chown=1000:1000 /vide/ storage/
 # La base contient les clés LAN : elle vit dans un volume, jamais dans l'image.
-RUN mkdir -p storage /data && chown 1000:1000 storage /data
+COPY --from=serveur --chown=1000:1000 /vide/ /data/
 VOLUME /data
 USER 1000:1000
 EXPOSE 8000 3000
