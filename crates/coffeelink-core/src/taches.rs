@@ -462,6 +462,18 @@ impl File {
         annulees
     }
 
+    /// Annule ce qui agirait sur la machine et n'est pas parti. Les lectures et les arrêts restent.
+    pub fn annuler_commandes(&mut self, motif: &str, maintenant: u64) -> usize {
+        let mut annulees = 0;
+        while let Some(i) =
+            self.liste.iter().position(|t| t.genre == Genre::Commande && t.rang != Rang::Urgent && !t.est_partie())
+        {
+            self.finir(i, Etat::Annulee, Some(motif.into()), maintenant);
+            annulees += 1;
+        }
+        annulees
+    }
+
     /// Place une tâche devant la première de rang plus faible — jamais devant une tête en vol, dont
     /// la réponse pourrait alors être attribuée à l'intruse.
     fn placer(&mut self, tache: Tache) {

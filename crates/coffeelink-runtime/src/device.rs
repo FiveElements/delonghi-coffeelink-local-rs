@@ -42,10 +42,12 @@ const PERIODE_REFUS: Duration = Duration::from_secs(10);
 type Reponse = Response<Full<Bytes>>;
 
 /// Une connexion admise, et la machine qui s'y trouve.
+///
+/// Elle survit à un changement de la liste des machines : celles qui peuvent s'y trouver sont donc
+/// redemandées à chaque requête.
 struct Connexion {
+    rt: Runtime,
     pair: SocketAddr,
-    /// Jamais vide.
-    candidates: Vec<Arc<Machine>>,
     /// Désignée par son échange de clés, quand l'adresse n'a pas suffi.
     designee: Mutex<Option<Arc<Machine>>>,
 }
@@ -53,10 +55,16 @@ struct Connexion {
 impl Connexion {
     /// `None` tant qu'on ne sait pas laquelle parle : elle devra rouvrir une session.
     fn machine(&self) -> Option<Arc<Machine>> {
-        match self.candidates.as_slice() {
-            [seule] => Some(Arc::clone(seule)),
-            _ => self.designee.lock().unwrap_or_else(PoisonError::into_inner).clone(),
+        let candidates = self.candidates();
+        if let [seule] = candidates.as_slice() {
+            return Some(Arc::clone(seule));
         }
+        let designee = self.designee.lock().unwrap_or_else(PoisonError::into_inner).clone()?;
+        candidates.into_iter().find(|m| Arc::ptr_eq(m, &designee))
+    }
+
+    fn candidates(&self) -> Vec<Arc<Machine>> {
+        self.rt.machines_a(self.pair.ip())
     }
 
     fn designer(&self, machine: &Arc<Machine>) {
@@ -64,10 +72,10 @@ impl Connexion {
     }
 
     /// Note dans le journal de la machine, ou dans celui du port si on ne sait pas laquelle c'est.
-    fn noter(&self, rt: &Runtime, sujet: &'static str, resume: String) {
+    fn noter(&self, sujet: &'static str, resume: String) {
         match self.machine() {
             Some(machine) => machine.modifier(|e| e.noter(Sens::Entrant, sujet, resume)),
-            None => rt.modifier_port(|p| p.journal.noter(Sens::Entrant, sujet, resume)),
+            None => self.rt.modifier_port(|p| p.journal.noter(Sens::Entrant, sujet, resume)),
         }
     }
 }
@@ -88,8 +96,7 @@ pub(crate) async fn ouvrir(rt: Runtime) -> std::io::Result<SocketAddr> {
                 }
             };
             // Écartés avant de prendre une place : un tiers ne peut donc pas toutes les occuper.
-            let candidates = rt.machines_a(pair.ip());
-            let place = if candidates.is_empty() {
+            let place = if rt.machines_a(pair.ip()).is_empty() {
                 Err("ce n'est pas une machine connue")
             } else {
                 Arc::clone(&places).try_acquire_owned().map_err(|_| "trop de connexions")
@@ -108,12 +115,11 @@ pub(crate) async fn ouvrir(rt: Runtime) -> std::io::Result<SocketAddr> {
                 }
             };
             let _ = flux.set_nodelay(true);
-            let rt = rt.clone();
-            let connexion = Arc::new(Connexion { pair, candidates, designee: Mutex::new(None) });
+            let connexion = Arc::new(Connexion { rt: rt.clone(), pair, designee: Mutex::new(None) });
             tokio::spawn(async move {
                 let service = service_fn(move |requete| {
-                    let (rt, connexion) = (rt.clone(), Arc::clone(&connexion));
-                    async move { Ok::<_, Infallible>(repondre(&rt, &connexion, requete).await) }
+                    let connexion = Arc::clone(&connexion);
+                    async move { Ok::<_, Infallible>(repondre(&connexion, requete).await) }
                 });
                 if !matches!(timeout(PREMIERE_REQUETE, flux.readable()).await, Ok(Ok(()))) {
                     return;
@@ -136,13 +142,13 @@ pub(crate) async fn ouvrir(rt: Runtime) -> std::io::Result<SocketAddr> {
     Ok(adresse)
 }
 
-async fn repondre(rt: &Runtime, connexion: &Connexion, requete: Request<Incoming>) -> Reponse {
+async fn repondre(connexion: &Connexion, requete: Request<Incoming>) -> Reponse {
     let (tete, corps) = requete.into_parts();
     let chemin = tete.uri.path();
 
     if chemin.starts_with("/ota_status.json") || chemin.starts_with("/local_lan/lan_ota") {
         let resume: String = format!("{} {chemin}", tete.method).chars().take(200).collect();
-        connexion.noter(rt, "OTA", resume);
+        connexion.noter("OTA", resume);
         return json_brut(StatusCode::NOT_FOUND, r#"{"ota":"none"}"#);
     }
     if !chemin.starts_with("/local_lan/") {
@@ -158,7 +164,7 @@ async fn repondre(rt: &Runtime, connexion: &Connexion, requete: Request<Incoming
     let corps = corps.to_bytes();
 
     match (&tete.method, chemin) {
-        (&Method::POST, "/local_lan/key_exchange.json") => echange_de_cles(rt, connexion, &corps),
+        (&Method::POST, "/local_lan/key_exchange.json") => echange_de_cles(connexion, &corps),
         (&Method::GET, "/local_lan/commands.json") => commande(connexion),
         (&Method::POST, c) if c.contains("/property/datapoint") => datapoint(connexion, &corps),
         _ => json_brut(StatusCode::OK, "{}"),
@@ -198,7 +204,7 @@ struct DemandeEchange<'a> {
     ver: Value,
 }
 
-fn echange_de_cles(rt: &Runtime, connexion: &Connexion, corps: &[u8]) -> Reponse {
+fn echange_de_cles(connexion: &Connexion, corps: &[u8]) -> Reponse {
     let Ok(CorpsEchange { key_exchange: demande }) = serde_json::from_slice(corps) else {
         return json_brut(StatusCode::BAD_REQUEST, r#"{"error":"key_exchange illisible"}"#);
     };
@@ -207,13 +213,12 @@ fn echange_de_cles(rt: &Runtime, connexion: &Connexion, corps: &[u8]) -> Reponse
     }
     let adresse = connexion.pair.ip();
     let cle_id = demande.key_id.as_u64().or_else(|| demande.key_id.as_str()?.parse().ok());
-    let mut connues = connexion
-        .candidates
-        .iter()
-        .filter(|m| cle_id.is_some() && m.config.cle_lan_id == cle_id && !m.config.cle_lan.is_empty());
+    let candidates = connexion.candidates();
+    let mut connues =
+        candidates.iter().filter(|m| cle_id.is_some() && m.config.cle_lan_id == cle_id && !m.config.cle_lan.is_empty());
     // Deux machines de même numéro derrière un NAT : refuser plutôt que deviner.
     let (Some(machine), None) = (connues.next(), connues.next()) else {
-        connexion.noter(rt, "session", format!("refusée : key_id inattendu ({adresse})"));
+        connexion.noter("session", format!("refusée : key_id inattendu ({adresse})"));
         return json_brut(StatusCode::PRECONDITION_FAILED, r#"{"error":"keyid"}"#);
     };
     let Ok(random2) = alea(16) else {
@@ -231,7 +236,10 @@ fn echange_de_cles(rt: &Runtime, connexion: &Connexion, corps: &[u8]) -> Reponse
         Role::Client,
     );
     connexion.designer(machine);
-    machine.modifier(|e| {
+    let ouverte = machine.modifier(|e| {
+        if machine.est_retiree() {
+            return false;
+        }
         let etat = if e.session.is_some() { "rouverte" } else { "établie" };
         e.noter(Sens::Entrant, "session", format!("{etat} avec {adresse}"));
         e.session = Some(session);
@@ -239,7 +247,11 @@ fn echange_de_cles(rt: &Runtime, connexion: &Connexion, corps: &[u8]) -> Reponse
         // qu'une visite. Repartir de zéro ne lui servirait jamais que `device_connected`.
         e.session_depuis = Some(time2);
         e.dernier_contact = Some(time2);
+        true
     });
+    if !ouverte {
+        return json_brut(StatusCode::PRECONDITION_FAILED, r#"{"error":"keyid"}"#);
+    }
     json_brut(StatusCode::OK, format!(r#"{{"random_2":"{random2}","time_2":{time2}}}"#))
 }
 
@@ -247,7 +259,7 @@ fn echange_de_cles(rt: &Runtime, connexion: &Connexion, corps: &[u8]) -> Reponse
 fn commande(connexion: &Connexion) -> Reponse {
     let reponse = connexion.machine().and_then(|machine| {
         machine.modifier(|e| {
-            let demande = machine.config.generation.propriete_demande();
+            let demande = e.generation.propriete_demande();
             let (charge, resume) = prochaine_commande(e, demande);
             let session = e.session.as_mut()?;
             let corps = session.encapsuler(&charge);

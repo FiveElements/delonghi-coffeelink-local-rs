@@ -63,7 +63,7 @@ pub async fn index(
     Query(cible): Query<Cible>,
 ) -> laravel::Result<Response> {
     let id = match runtime.identifiant(cible.machine.as_deref()) {
-        Ok(id) => id.to_owned(),
+        Ok(id) => id,
         Err(refus) => return Ok(refuser(&refus)),
     };
     let lues = task::spawn_blocking(move || base.machine(id).statistiques()).await??;
