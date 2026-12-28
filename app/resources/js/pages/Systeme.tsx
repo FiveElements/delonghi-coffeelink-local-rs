@@ -5,7 +5,6 @@ import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
-import { List, ListItem } from '@astryxdesign/core/List';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
@@ -355,15 +354,14 @@ function Machine({ machine }: { machine: VueMachine }) {
                 </Bloc>
             </Grid>
             <Bloc titre="Constats sur ce module">
-                <List hasDividers>
-                    {deviceSheet.findings.map((c) => (
-                        <ListItem
-                            key={c.title}
-                            label={c.level === 'warn' ? `Attention : ${c.title}` : c.title}
-                            description={c.detail}
-                        />
-                    ))}
-                </List>
+                {deviceSheet.findings.map((c) => (
+                    <VStack key={c.title}>
+                        <Text weight="semibold">{c.level === 'warn' ? `Attention : ${c.title}` : c.title}</Text>
+                        <Text color="secondary" wordBreak="break-word">
+                            {c.detail}
+                        </Text>
+                    </VStack>
+                ))}
             </Bloc>
             <Lecture blocage={blocage} lire={(props) => void demander('read', { props })} />
         </VStack>
