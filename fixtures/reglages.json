@@ -1,0 +1,1650 @@
+{
+ "table": [
+  {
+   "addr": 50,
+   "cle": "waterHardness",
+   "supporte": "water_hardness_settings",
+   "min": 1,
+   "max": 4,
+   "proprietes": {
+    "classic": "d283_mchn_sett_water",
+    "striker": "d283_mach_sett_water_hard"
+   },
+   "bits": []
+  },
+  {
+   "addr": 61,
+   "cle": "temperature",
+   "supporte": "globalTemperature",
+   "min": 0,
+   "max": 3,
+   "proprietes": {
+    "classic": "d281_mchn_sett_temp",
+    "striker": "d281_mach_sett_temperature"
+   },
+   "bits": []
+  },
+  {
+   "addr": 62,
+   "cle": "autoOff",
+   "supporte": "auto_off_settings",
+   "min": 0,
+   "max": 255,
+   "proprietes": {
+    "classic": "d282_mchn_sett_aoff",
+    "striker": "d282_mach_sett_auto_off"
+   },
+   "bits": []
+  },
+  {
+   "addr": 63,
+   "cle": "userConf",
+   "supporte": null,
+   "min": 0,
+   "max": 255,
+   "proprietes": {
+    "classic": "d284_mchn_sett_user_conf",
+    "striker": "d284_mach_sett_user_conf"
+   },
+   "bits": [
+    [
+     "autoStart",
+     0,
+     true,
+     "auto_start_settings"
+    ],
+    [
+     "buzzer",
+     2,
+     false,
+     "buzzer_settings"
+    ],
+    [
+     "cupLight",
+     3,
+     false,
+     "cup_light_settings"
+    ],
+    [
+     "energySaving",
+     4,
+     false,
+     "energy_saving_settings"
+    ],
+    [
+     "cupWarmer",
+     5,
+     false,
+     "cup_warmer_settings"
+    ]
+   ]
+  },
+  {
+   "addr": 64,
+   "cle": "autoStartHour",
+   "supporte": "time_settings",
+   "min": 0,
+   "max": 23,
+   "proprietes": null,
+   "bits": []
+  },
+  {
+   "addr": 65,
+   "cle": "autoStartMinute",
+   "supporte": "time_settings",
+   "min": 0,
+   "max": 59,
+   "proprietes": null,
+   "bits": []
+  }
+ ],
+ "lectures": [
+  [
+   50,
+   1,
+   "0d08950f0032015ddf"
+  ],
+  [
+   64,
+   2,
+   "0d08950f0040020387"
+  ],
+  [
+   999,
+   1,
+   "0d08950f03e701ee5d"
+  ],
+  [
+   1000,
+   255,
+   "0d0895f003e8ffbb11"
+  ],
+  [
+   65535,
+   3,
+   "0d0895f0ffff039955"
+  ]
+ ],
+ "ecritures": [
+  [
+   50,
+   1,
+   "0d0b900f0032000000011ae9"
+  ],
+  [
+   63,
+   255,
+   "0d0b900f003f000000ff3542"
+  ],
+  [
+   999,
+   0,
+   "0d0b900f03e700000000d09d"
+  ],
+  [
+   1000,
+   256,
+   "0d0b90f003e8000001002324"
+  ],
+  [
+   65535,
+   4294967295,
+   "0d0b90f0ffffffffffff700b"
+  ]
+ ],
+ "ordres": [
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "waterHardness",
+    "value": 0
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "waterHardness",
+    "value": 1
+   },
+   "attendu": {
+    "addr": 50,
+    "value": 1,
+    "trame": "0d0b900f0032000000011ae9"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "waterHardness",
+    "value": 2
+   },
+   "attendu": {
+    "addr": 50,
+    "value": 2,
+    "trame": "0d0b900f0032000000022a8a"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "waterHardness",
+    "value": 4
+   },
+   "attendu": {
+    "addr": 50,
+    "value": 4,
+    "trame": "0d0b900f0032000000044a4c"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "waterHardness",
+    "value": 5
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "waterHardness",
+    "value": 1.5
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "temperature",
+    "value": -1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "temperature",
+    "value": 0
+   },
+   "attendu": {
+    "addr": 61,
+    "value": 0,
+    "trame": "0d0b900f003d000000006f31"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "temperature",
+    "value": 1
+   },
+   "attendu": {
+    "addr": 61,
+    "value": 1,
+    "trame": "0d0b900f003d000000017f10"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "temperature",
+    "value": 3
+   },
+   "attendu": {
+    "addr": 61,
+    "value": 3,
+    "trame": "0d0b900f003d000000035f52"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "temperature",
+    "value": 4
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "temperature",
+    "value": 1.5
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoOff",
+    "value": -1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoOff",
+    "value": 0
+   },
+   "attendu": {
+    "addr": 62,
+    "value": 0,
+    "trame": "0d0b900f003e0000000081e3"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoOff",
+    "value": 1
+   },
+   "attendu": {
+    "addr": 62,
+    "value": 1,
+    "trame": "0d0b900f003e0000000191c2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoOff",
+    "value": 255
+   },
+   "attendu": {
+    "addr": 62,
+    "value": 255,
+    "trame": "0d0b900f003e000000ff9f13"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoOff",
+    "value": 256
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoOff",
+    "value": 1.5
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartHour",
+    "value": -1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartHour",
+    "value": 0
+   },
+   "attendu": {
+    "addr": 64,
+    "value": 0,
+    "trame": "0d0b900f00400000000053cd"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartHour",
+    "value": 1
+   },
+   "attendu": {
+    "addr": 64,
+    "value": 1,
+    "trame": "0d0b900f00400000000143ec"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartHour",
+    "value": 23
+   },
+   "attendu": {
+    "addr": 64,
+    "value": 23,
+    "trame": "0d0b900f004000000017311b"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartHour",
+    "value": 24
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartHour",
+    "value": 1.5
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartMinute",
+    "value": -1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartMinute",
+    "value": 0
+   },
+   "attendu": {
+    "addr": 65,
+    "value": 0,
+    "trame": "0d0b900f004100000000f99c"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartMinute",
+    "value": 1
+   },
+   "attendu": {
+    "addr": 65,
+    "value": 1,
+    "trame": "0d0b900f004100000001e9bd"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartMinute",
+    "value": 59
+   },
+   "attendu": {
+    "addr": 65,
+    "value": 59,
+    "trame": "0d0b900f00410000003b7ea4"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartMinute",
+    "value": 60
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStartMinute",
+    "value": 1.5
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 0,
+    "trame": "0d0b900f003f000000002bb2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 0,
+    "trame": "0d0b900f003f000000002bb2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 4,
+    "trame": "0d0b900f003f000000046b36"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 20,
+    "trame": "0d0b900f003f000000147907"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 60,
+    "trame": "0d0b900f003f0000003cdc6d"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 128,
+    "trame": "0d0b900f003f00000080ba3a"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 254,
+    "trame": "0d0b900f003f000000fe2563"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 1,
+    "trame": "0d0b900f003f000000013b93"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 1,
+    "trame": "0d0b900f003f000000013b93"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 5,
+    "trame": "0d0b900f003f000000057b17"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 21,
+    "trame": "0d0b900f003f000000156926"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 61,
+    "trame": "0d0b900f003f0000003dcc4c"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 129,
+    "trame": "0d0b900f003f00000081aa1b"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "autoStart",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 255,
+    "trame": "0d0b900f003f000000ff3542"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 4,
+    "trame": "0d0b900f003f000000046b36"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 5,
+    "trame": "0d0b900f003f000000057b17"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 4,
+    "trame": "0d0b900f003f000000046b36"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 21,
+    "trame": "0d0b900f003f000000156926"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 61,
+    "trame": "0d0b900f003f0000003dcc4c"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 132,
+    "trame": "0d0b900f003f00000084fabe"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 255,
+    "trame": "0d0b900f003f000000ff3542"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 0,
+    "trame": "0d0b900f003f000000002bb2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 1,
+    "trame": "0d0b900f003f000000013b93"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 0,
+    "trame": "0d0b900f003f000000002bb2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 17,
+    "trame": "0d0b900f003f0000001129a2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 57,
+    "trame": "0d0b900f003f000000398cc8"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 128,
+    "trame": "0d0b900f003f00000080ba3a"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "buzzer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 251,
+    "trame": "0d0b900f003f000000fb75c6"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 8,
+    "trame": "0d0b900f003f00000008aaba"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 9,
+    "trame": "0d0b900f003f00000009ba9b"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 12,
+    "trame": "0d0b900f003f0000000cea3e"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 29,
+    "trame": "0d0b900f003f0000001de82e"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 61,
+    "trame": "0d0b900f003f0000003dcc4c"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 136,
+    "trame": "0d0b900f003f000000883b32"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 255,
+    "trame": "0d0b900f003f000000ff3542"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 0,
+    "trame": "0d0b900f003f000000002bb2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 1,
+    "trame": "0d0b900f003f000000013b93"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 4,
+    "trame": "0d0b900f003f000000046b36"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 21,
+    "trame": "0d0b900f003f000000156926"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 53,
+    "trame": "0d0b900f003f000000354d44"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 128,
+    "trame": "0d0b900f003f00000080ba3a"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "cupLight",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 247,
+    "trame": "0d0b900f003f000000f7b44a"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 16,
+    "trame": "0d0b900f003f000000103983"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 17,
+    "trame": "0d0b900f003f0000001129a2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 20,
+    "trame": "0d0b900f003f000000147907"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 21,
+    "trame": "0d0b900f003f000000156926"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 61,
+    "trame": "0d0b900f003f0000003dcc4c"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 144,
+    "trame": "0d0b900f003f00000090a80b"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "energySaving",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 255,
+    "trame": "0d0b900f003f000000ff3542"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 0,
+    "trame": "0d0b900f003f000000002bb2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 1,
+    "trame": "0d0b900f003f000000013b93"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 4,
+    "trame": "0d0b900f003f000000046b36"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 5,
+    "trame": "0d0b900f003f000000057b17"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 45,
+    "trame": "0d0b900f003f0000002dde7d"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 128,
+    "trame": "0d0b900f003f00000080ba3a"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "energySaving",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 239,
+    "trame": "0d0b900f003f000000ef2773"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 32,
+    "trame": "0d0b900f003f000000200fd0"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 33,
+    "trame": "0d0b900f003f000000211ff1"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 36,
+    "trame": "0d0b900f003f000000244f54"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 53,
+    "trame": "0d0b900f003f000000354d44"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 61,
+    "trame": "0d0b900f003f0000003dcc4c"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 160,
+    "trame": "0d0b900f003f000000a09e58"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": true
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 255,
+    "trame": "0d0b900f003f000000ff3542"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": null,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 0,
+    "trame": "0d0b900f003f000000002bb2"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 1,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 1,
+    "trame": "0d0b900f003f000000013b93"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 4,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 4,
+    "trame": "0d0b900f003f000000046b36"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 21,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 21,
+    "trame": "0d0b900f003f000000156926"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 61,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 29,
+    "trame": "0d0b900f003f0000001de82e"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 128,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 128,
+    "trame": "0d0b900f003f00000080ba3a"
+   }
+  },
+  {
+   "modele": "tous",
+   "lue": 255,
+   "corps": {
+    "cle": "cupWarmer",
+    "on": false
+   },
+   "attendu": {
+    "addr": 63,
+    "value": 223,
+    "trame": "0d0b900f003f000000df1120"
+   }
+  },
+  {
+   "modele": "aucun",
+   "lue": 0,
+   "corps": {
+    "cle": "waterHardness",
+    "value": 1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "aucun",
+   "lue": 0,
+   "corps": {
+    "cle": "temperature",
+    "value": 1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "aucun",
+   "lue": 0,
+   "corps": {
+    "cle": "autoOff",
+    "value": 1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "aucun",
+   "lue": 0,
+   "corps": {
+    "cle": "autoStartHour",
+    "value": 1
+   },
+   "attendu": null
+  },
+  {
+   "modele": "aucun",
+   "lue": 0,
+   "corps": {
+    "cle": "buzzer",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "aucun",
+   "lue": 0,
+   "corps": {
+    "cle": "cupLight",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "aucun",
+   "lue": 0,
+   "corps": {
+    "cle": "autoStart",
+    "on": true
+   },
+   "attendu": null
+  },
+  {
+   "modele": "tous",
+   "lue": 0,
+   "corps": {
+    "cle": "inconnu",
+    "value": 1
+   },
+   "attendu": null
+  }
+ ],
+ "reponses": [
+  {
+   "valeur": "0A+VDwA9AAAAAgECAwTqvA==",
+   "attendu": [
+    [
+     61,
+     2
+    ],
+    [
+     62,
+     16909060
+    ]
+   ]
+  },
+  {
+   "valeur": "0A+VDwA9AAAAAgECAwTqvAECAwQ=",
+   "attendu": [
+    [
+     61,
+     2
+    ],
+    [
+     62,
+     16909060
+    ]
+   ]
+  },
+  {
+   "valeur": "0A+VDwA9AAAAAgEC",
+   "attendu": null
+  },
+  {
+   "valeur": "0A+VDwA9AAAAAwECAwTqvA==",
+   "attendu": null
+  },
+  {
+   "valeur": "0AuVDwA/AAAAFLs6",
+   "attendu": [
+    [
+     63,
+     20
+    ]
+   ]
+  },
+  {
+   "valeur": "0A+VD////////wAAAAHHOw==",
+   "attendu": [
+    [
+     65535,
+     4294967295
+    ],
+    [
+     65536,
+     1
+    ]
+   ]
+  },
+  {
+   "valeur": "0AeVDwA/Ywk=",
+   "attendu": null
+  },
+  {
+   "valeur": "0AqVDwA/AQIDT/Y=",
+   "attendu": null
+  },
+  {
+   "valeur": "0A2VDwA/AAAAAQkJJzg=",
+   "attendu": [
+    [
+     63,
+     1
+    ]
+   ]
+  },
+  {
+   "valeur": "0AWVD1sS",
+   "attendu": null
+  },
+  {
+   "valeur": "0AWV",
+   "attendu": null
+  },
+  {
+   "valeur": "",
+   "attendu": null
+  },
+  {
+   "valeur": "0AuiDwA9AAAAAgyK",
+   "attendu": null
+  }
+ ]
+}

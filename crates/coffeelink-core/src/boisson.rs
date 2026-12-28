@@ -30,6 +30,7 @@ pub struct Reglage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Mode {
+    Enregistrer = 0,
     Preparer = 1,
     Arreter = 2,
 }
@@ -37,6 +38,7 @@ pub enum Mode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Action {
+    Enregistrer = 1,
     Preparer = 2,
     /// Lait d'abord. Déborde sur le bit bas du profil : c'est ce que fait l'application officielle.
     PreparerInverse = 6,
@@ -96,6 +98,11 @@ pub fn arreter(boisson: u8, profil: u8) -> Result<Vec<u8>, Refus> {
     trame(boisson, profil, Mode::Arreter, Action::Preparer, &[])
 }
 
+/// Remplace la recette d'une boisson dans un profil. Persistant : rien ne coule.
+pub fn enregistrer(boisson: u8, profil: u8, reglages: &[Reglage]) -> Result<Vec<u8>, Refus> {
+    trame(boisson, profil, Mode::Enregistrer, Action::Enregistrer, reglages)
+}
+
 /// Allume la machine, qui lance alors un rinçage : de l'eau chaude coule.
 pub fn allumer() -> [u8; 8] {
     sceller([0x0d, 0x07, 0x84, 0x0f, 0x02, 0x01, 0, 0])
@@ -146,12 +153,12 @@ pub fn verifier(
 }
 
 /// Les ingrédients : la quantité qui porte leur présence, puis les réglages qui n'ont de sens qu'avec eux.
-const INGREDIENTS: [(u8, &[u8]); 3] = [(1, &[2, 4]), (9, &[12, 28]), (15, &[])];
+pub(crate) const INGREDIENTS: [(u8, &[u8]); 3] = [(1, &[2, 4]), (9, &[12, 28]), (15, &[])];
 
 /// La valeur qui dit « pas de cet ingrédient » : 0 pour une quantité, 255 pour une option.
 ///
 /// La seconde n'a été relevée que dans les emplacements personnels.
-fn valeur_absente(parametre: u8, emplacement: bool) -> Option<u16> {
+pub(crate) fn valeur_absente(parametre: u8, emplacement: bool) -> Option<u16> {
     INGREDIENTS.iter().find_map(|(quantite, options)| {
         if *quantite == parametre { Some(0) } else { (emplacement && options.contains(&parametre)).then_some(255) }
     })

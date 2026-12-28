@@ -5,6 +5,13 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light dark">
         <link rel="icon" href="data:,">
+        <script>
+            // Avant le premier affichage : pas d'éclair blanc en sombre. Voir resources/js/apparence.ts.
+            try {
+                const apparence = localStorage.getItem('delonghi.theme');
+                if (apparence === 'light' || apparence === 'dark') document.documentElement.dataset.theme = apparence;
+            } catch {}
+        </script>
 
         {{ vite_react_refresh() }}
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}

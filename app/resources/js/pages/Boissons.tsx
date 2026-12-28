@@ -5,11 +5,14 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { VStack } from '@astryxdesign/core/VStack';
-import { memo, useMemo, useState, type CSSProperties } from 'react';
+import { Coffee, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { memo, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import {
     bornes,
@@ -31,13 +34,32 @@ import { Carte } from '../boissons/Carte';
 import { Editeur } from '../boissons/Editeur';
 import { Suivi } from '../boissons/Suivi';
 import { Cadre } from '../Cadre';
-import { appeler, nomMachine, useEtat, useMaintenant, type Vue, type VueMachine } from '../etat';
+import { ChoixMachine } from '../ChoixMachine';
+import { confirmationRequise, type Geste } from '../confirmations';
+import { appeler, useEtat, useMaintenant, type Vue, type VueMachine } from '../etat';
+import { useMachineChoisie } from '../machine';
 
 /** Le suivi et son arrêt restent sous les yeux quand on parcourt les boissons. */
-const EN_VUE: CSSProperties = { position: 'sticky', insetBlockStart: 0, zIndex: 1 };
+const EN_VUE: CSSProperties = {
+    position: 'sticky',
+    insetBlockStart: 0,
+    zIndex: 1,
+    // Déborde un peu : rien de ce qui défile ne dépasse sur les côtés.
+    marginInline: 'calc(var(--spacing-1) * -1)',
+    background: 'var(--color-background-surface)',
+};
 
-/** Deux cartes de front sur un téléphone. */
-const COLONNES = { minWidth: 148 };
+/** Deux cartes de front sur un téléphone, cinq au plus : le dessin doit rester grand. */
+const COLONNES = { minWidth: 148, max: 5 };
+
+/** La hauteur ordinaire d'une carte : le chargement ne fait pas sauter la page. */
+const HAUTEUR_CARTE = 300;
+
+/** De quoi remplir l'écran pendant le chargement. */
+const ATTENTE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** Le temps que l'état poussé par le serveur désactive les boutons (ms). */
+const ANTI_REBOND = 1500;
 
 const AVERTISSEMENT = "Vérifier qu'une tasse est en place : la boisson coule dès que la machine reçoit la commande.";
 
@@ -81,6 +103,8 @@ const LesBoissons = memo(function LesBoissons({ catalogue, blocage, onPreparer, 
                     >
                         <Button
                             label={`Régler ${b.label}`}
+                            variant="ghost"
+                            icon={<Icon icon={SlidersHorizontal} />}
                             width="100%"
                             onClick={() => onRegler({ boisson: b, recette: null })}
                         >
@@ -121,7 +145,7 @@ const MesRecettes = memo(function MesRecettes(props: PropsRecettes) {
             />
             {recettes.length === 0 && (
                 <EmptyState
-                    isCompact
+                    icon={<Icon icon={Coffee} size="lg" />}
                     title="Aucune recette"
                     description="Partir d'une boisson, ajuster ses réglages, puis lui donner un nom."
                 />
@@ -143,6 +167,8 @@ const MesRecettes = memo(function MesRecettes(props: PropsRecettes) {
                     >
                         <Button
                             label={`Modifier ${r.recipe.name}`}
+                            variant="ghost"
+                            icon={<Icon icon={SlidersHorizontal} />}
                             width="100%"
                             isDisabled={!r.beverage}
                             onClick={() => r.beverage && onModifier({ boisson: r.beverage, recette: r.recipe })}
@@ -152,6 +178,7 @@ const MesRecettes = memo(function MesRecettes(props: PropsRecettes) {
                         <Button
                             label={`Supprimer ${r.recipe.name}`}
                             variant="ghost"
+                            icon={<Icon icon={Trash2} />}
                             width="100%"
                             onClick={() => onSupprimer(r)}
                         >
@@ -179,6 +206,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
     const [demande, setDemande] = useState<Demande | null>(null);
     const [envoi, setEnvoi] = useState(false);
     const [echec, setEchec] = useState<string | null>(null);
+    const envoiDirect = useRef(false);
 
     const [coulait, setCoulait] = useState<string | null>(null);
     const suivi = suivre(machine, maintenant, coulait);
@@ -214,8 +242,20 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
         }
     }
 
+    /** La question peut avoir été retirée pour ce geste, dans ce navigateur. */
+    function demanderSauf(geste: Geste, d: Demande) {
+        if (confirmationRequise(geste)) {
+            setDemande(d);
+            return;
+        }
+        // Sans la question, un double appui lancerait deux boissons.
+        if (envoiDirect.current) return;
+        envoiDirect.current = true;
+        void confirmer(d).finally(() => setTimeout(() => (envoiDirect.current = false), ANTI_REBOND));
+    }
+
     function demanderPreparation(nom: string, detail: string, corps: object) {
-        setDemande({
+        demanderSauf('dispense', {
             titre: `Préparer « ${nom} » ?`,
             description: `${detail} ${AVERTISSEMENT}`,
             action: 'Préparer',
@@ -257,7 +297,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
     }
 
     function alimenter(allumer: boolean) {
-        setDemande({
+        demanderSauf('power', {
             titre: allumer ? 'Allumer la machine ?' : 'Éteindre la machine ?',
             description: allumer
                 ? "L'allumage déclenche un rinçage : de l'eau chaude coule par la buse."
@@ -311,7 +351,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
 
     return (
         <VStack gap={6}>
-            <VStack style={EN_VUE}>
+            <VStack style={EN_VUE} paddingInline={1} paddingBlock={2}>
                 <Suivi
                     machine={machine}
                     suivi={suivi}
@@ -334,16 +374,20 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
                     description={`Les boissons montrées sont celles d'une ${catalogue.donnees.model.type}. « Lire sur la machine » demande son modèle.`}
                 />
             )}
-            <HStack gap={3} vAlign="end" wrap="wrap">
-                <Selector
-                    label="Profil"
-                    description="La machine le prend avec la prochaine préparation."
-                    options={proposes.map((p) => ({ value: String(p.id), label: p.nom }))}
-                    value={String(profil.id)}
-                    onChange={(id) => id && setChoisi(Number(id))}
-                />
+            <HStack gap={3} vAlign="end" wrap="wrap" justify="between">
+                <VStack width={440} maxWidth="100%">
+                    <Selector
+                        label="Profil"
+                        description="La machine le prend avec la prochaine préparation."
+                        options={proposes.map((p) => ({ value: String(p.id), label: p.nom }))}
+                        value={String(profil.id)}
+                        onChange={(id) => id && setChoisi(Number(id))}
+                        width="100%"
+                    />
+                </VStack>
                 <Button
                     label="Lire sur la machine"
+                    icon={<Icon icon={RefreshCw} />}
                     isLoading={lecture !== null}
                     isDisabled={machine.probleme !== null}
                     tooltip="Relit le modèle, les profils et les recettes. Ne change rien sur la machine."
@@ -364,7 +408,11 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
                 <Tab value="recettes" label="Mes recettes" />
             </TabList>
             {!catalogue.donnees && !catalogue.erreur && (
-                <ProgressBar label="Chargement des boissons" value={0} isIndeterminate />
+                <Grid columns={COLONNES} gap={3} role="status" aria-label="Chargement des boissons">
+                    {ATTENTE.map((i) => (
+                        <Skeleton key={i} index={i} height={HAUTEUR_CARTE} radius={4} />
+                    ))}
+                </Grid>
             )}
             {catalogue.donnees && onglet === 'boissons' && (
                 <LesBoissons
@@ -417,8 +465,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
 
 export default function Boissons({ vue: initiale }: { vue: Vue }) {
     const { vue, branche } = useEtat(initiale);
-    const [choisie, setChoisie] = useState(initiale.machines[0]?.id);
-    const machine = vue.machines.find((m) => m.id === choisie);
+    const { machine, choisir } = useMachineChoisie(vue.machines);
 
     return (
         <Cadre titre="Boissons" branche={branche}>
@@ -429,14 +476,7 @@ export default function Boissons({ vue: initiale }: { vue: Vue }) {
                     description="Ce serveur refuse les préparations tant que COFFEELINK_COMMANDES vaut false."
                 />
             )}
-            {vue.machines.length > 1 && (
-                <Selector
-                    label="Machine"
-                    options={vue.machines.map((m) => ({ value: m.id, label: nomMachine(m) }))}
-                    value={choisie}
-                    onChange={(id) => id && setChoisie(id)}
-                />
-            )}
+            <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
             {machine ? (
                 <Machine key={machine.id} machine={machine} commandes={vue.commandes} />
             ) : (

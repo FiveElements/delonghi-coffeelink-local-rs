@@ -296,7 +296,7 @@ async fn une_striker_recoit_et_envoie_ses_propres_proprietes() {
 async fn une_machine_qui_rouvre_une_session_a_chaque_visite_est_servie() {
     let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
-    rt.lire_statistiques(None, &[(100, 10)]).unwrap();
+    rt.lire_statistiques(None, &[(100, 10)], false).unwrap();
     let mut servies = Vec::new();
     // Relevé sur une ECAM réelle : une session par annonce, une seule visite par session.
     for _ in 0..2 {
@@ -386,9 +386,9 @@ async fn les_compteurs_se_lisent_au_rythme_de_la_machine() {
     let mut session = ouvrir_session(&mut flux).await;
 
     let plages = [(100, 10), (3000, 1)];
-    let demande = rt.lire_statistiques(None, &plages).unwrap();
+    let demande = rt.lire_statistiques(None, &plages, false).unwrap();
     assert_eq!((demande.id.as_str(), demande.position, demande.fusionnee), ("t1", 0, false));
-    assert!(rt.lire_statistiques(None, &plages).unwrap().fusionnee, "deux clics, une seule lecture");
+    assert!(rt.lire_statistiques(None, &plages, false).unwrap().fusionnee, "deux clics, une seule lecture");
     assert!(seule(&rt).ecoute_jusqua.is_some(), "demander une lecture lance l'écoute");
 
     let reponse = json!({ "properties": [{ "property": { "name": "data_response", "value": COMPTEUR } }] }).to_string();
@@ -421,7 +421,7 @@ async fn arreter_l_ecoute_abandonne_les_lectures_en_le_disant() {
     let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
     let mut session = ouvrir_session(&mut flux).await;
-    rt.lire_statistiques(None, &[(100, 10)]).unwrap();
+    rt.lire_statistiques(None, &[(100, 10)], false).unwrap();
     rt.arreter_ecoute(None).unwrap();
     let file = seule(&rt).file;
     assert_eq!((file.total, file.finies[0].motif.as_deref()), (0, Some("écoute arrêtée")));

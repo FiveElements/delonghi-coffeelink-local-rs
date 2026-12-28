@@ -16,7 +16,8 @@ done
 
 # Une page, l'API, et les fichiers que le serveur lit sur le disque : oubliés, ils rendraient 404.
 script=$(curl -fsS "$base/" | grep -oE '/build/assets/app-[^"]+\.js' | head -n1)
-for chemin in /up / /boissons /grains /api/status /api/stats "$script" /boissons/espresso.webp /grains/torrefaction-1.png; do
+for chemin in /up / /boissons /grains /profils /statistiques /reglages /machines /systeme /mcp-tokens \
+  /api/status /api/stats /api/system /api/settings "$script" /boissons/espresso.webp /grains/torrefaction-1.png; do
   octets=$(curl -fsS -o /dev/null -w '%{size_download}' "$base$chemin") || { echo "::error::$chemin ne répond pas"; exit 1; }
   echo "$chemin : $octets octets"
 done

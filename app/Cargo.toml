@@ -16,7 +16,10 @@ coffeelink-core.workspace = true
 coffeelink-runtime.workspace = true
 coffeelink-store.workspace = true
 laravel-rust = "=0.7.0"
+rmcp = { version = "3.16", default-features = false, features = ["server", "transport-streamable-http-server"] }
+serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.11"
 tokio.workspace = true
 
 [lints]

@@ -35,6 +35,8 @@ struct Demande {
     recipe_id: Option<String>,
     params: Option<Vec<Parametre>>,
     task_id: Option<String>,
+    /// L'emplacement personnel où transférer une recette.
+    slot: Option<u8>,
 }
 
 pub async fn store(
@@ -44,7 +46,12 @@ pub async fn store(
     request: Request,
 ) -> laravel::Result<Response> {
     let demande: Demande = request.json()?;
-    let machine = cible.machine.as_deref();
+    // Fixée une fois pour toutes : celle par défaut peut changer pendant qu'on lit la base.
+    let machine = match runtime.identifiant(cible.machine.as_deref()) {
+        Ok(id) => id,
+        Err(refus) => return Ok(refuser(&refus)),
+    };
+    let machine = Some(machine.as_str());
     match demande.action.as_str() {
         // Avant tout le reste, et sans attendre la base : la machine coule peut-être.
         "stop" => {
@@ -59,6 +66,14 @@ pub async fn store(
         }),
         "dispense" => preparer(&runtime, base, machine, demande).await,
         "selectBean" => Ok(super::grains::commander(&runtime, machine, &request)),
+        "saveToProfile" => {
+            let params = demande.params.unwrap_or_default();
+            super::profils::enregistrer(&runtime, base, machine, demande.beverage_id, demande.profile_id, params).await
+        }
+        "transferToSlot" => {
+            let recette = demande.recipe_id.as_deref();
+            super::profils::transferer(&runtime, base, machine, recette, demande.slot, demande.profile_id).await
+        }
         "selectProfile" => choisir_profil(&runtime, base, machine, demande.profile_id).await,
         _ => Ok(erreur(StatusCode::BAD_REQUEST, "action inconnue")),
     }
@@ -135,7 +150,7 @@ async fn retenir_profil(
     machine: Option<&str>,
     profil: u8,
 ) -> laravel::Result<()> {
-    let Ok(id) = runtime.identifiant(machine).map(str::to_owned) else { return Ok(()) };
+    let Ok(id) = runtime.identifiant(machine) else { return Ok(()) };
     let at = maintenant();
     let valeur = json!({ "id": profil, "confirmed": true, "at": at });
     // La commande est déjà partie : ne pas pouvoir le retenir ne doit pas la faire passer pour refusée.

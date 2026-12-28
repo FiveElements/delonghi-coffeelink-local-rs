@@ -151,6 +151,10 @@ impl<'a> DonneesMachine<'a> {
         Ok(texte.filter(|t| !t.is_empty()).map(str::to_owned))
     }
 
+    pub fn definir_cle_lan(&self, cle: &str, id: u64, at: i64) -> Result<()> {
+        self.definir_meta("lanKey", &json!({ "lanip_key": cle, "lanip_key_id": id, "at": at }), at)
+    }
+
     /// `None` si aucune clé n'est mémorisée, ou si elle est inexploitable.
     pub fn cle_lan(&self) -> Result<Option<CleLan>> {
         let objet: Option<Objet> = self.meta("lanKey")?;
@@ -280,6 +284,17 @@ impl<'a> DonneesMachine<'a> {
             self.ecrire_meta(c, "checksums", &Value::Object(courant), at)?;
             self.dater_import(c, at)?;
             Ok(precedent)
+        })
+    }
+
+    /// Range des réglages, par adresse, sans toucher aux autres. `source` dit d'où vient la valeur.
+    pub fn noter_reglages(&self, releve: &[(u32, u32)], source: &str, at: i64) -> Result<()> {
+        self.base.ecrire(|c| {
+            let mut connus: Objet = self.lire_meta(c, "reglages")?.unwrap_or_default();
+            for (adresse, valeur) in releve {
+                connus.insert(adresse.to_string(), json!({ "value": valeur, "at": at, "source": source }));
+            }
+            self.ecrire_meta(c, "reglages", &Value::Object(connus), at)
         })
     }
 
