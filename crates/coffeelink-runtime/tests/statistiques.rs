@@ -155,7 +155,9 @@ async fn les_sommes_de_controle_arrivent_par_la_reponse_ou_par_une_propriete() {
     machine.visiter().await;
     assert!(machine.visiter().await.starts_with("DQWj8"), "0x0D 05 A3 F0");
     machine.pousser("data_response", &sommes()).await;
-    assert_eq!(rt.vue().machines[0].file.encours.as_ref().unwrap().faits, 1);
+    // Finie, la tâche peut déjà avoir quitté `encours`.
+    let file = rt.vue().machines.swap_remove(0).file;
+    assert_eq!(file.encours.or_else(|| file.finies.into_iter().next()).unwrap().faits, 1);
     assert!(rt.fiche(None).unwrap().derniere_reponse.unwrap().hex.starts_with("d0 13 a3 f0"));
     machine.pousser("d999_autre", &sommes()).await;
     let lues = donnees.try_iter().filter(|d| matches!(&d.contenu, Contenu::Sommes(s) if s.size == 5));
