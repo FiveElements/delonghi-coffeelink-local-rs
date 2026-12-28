@@ -35,7 +35,7 @@ pub fn configure() -> ApplicationBuilder {
             ticks.every(5.seconds(), ouvrir_port_machine).name("port-machine").immediately().when(|h| h.is_server());
         })
         .with_routing(|routing, _| {
-            routing.web(routes::web::routes).api(routes::api::routes).health("/up");
+            routing.web(routes::web::routes).api(routes::api::routes).routes(routes::mcp::routes).health("/up");
         })
         .with_middleware(|middleware, _| {
             // `garde_navigateur` contrôle déjà l'hôte, et accepte les adresses IP du réseau local
