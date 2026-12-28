@@ -8,8 +8,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 
 - La machine ne garde qu'**un seul** interlocuteur local : ne jamais lancer l'écoute pendant que le
   serveur Node.js la pilote.
-- **Lecture seule par défaut** : tout ce qui agit sur la machine est un `Genre::Commande`, refusé sans
-  `COFFEELINK_COMMANDES=true`. Une commande servie n'est jamais renvoyée d'office.
+- **Commandes actives par défaut** : tout ce qui agit sur la machine est un `Genre::Commande`, refusé
+  avec `COFFEELINK_COMMANDES=false`. Une commande servie n'est jamais renvoyée d'office.
 - Ne jamais écrire une clé LAN dans un journal, une réponse HTTP, un test ou un commit.
 - Le schéma SQLite reste **v4** tant qu'un retour à la version Node.js doit rester possible. Diesel est
   synchrone : jamais d'écriture sous le verrou d'une session.

@@ -15,8 +15,8 @@ pub struct Coffeelink {
     #[env("MACHINE_SOURCE_IP")]
     pub machine_source: Option<IpAddr>,
 
-    /// Autorise ce qui agit sur une machine ; sinon le serveur ne fait que lire.
-    #[env("COFFEELINK_COMMANDES", default = false)]
+    /// Autorise ce qui agit sur une machine ; à `false`, le serveur ne fait que lire.
+    #[env("COFFEELINK_COMMANDES", default = true)]
     pub commandes: bool,
 
     #[env("DATA_DIR", default = "data")]

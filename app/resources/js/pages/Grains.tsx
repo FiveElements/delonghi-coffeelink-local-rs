@@ -240,7 +240,7 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
                 <Banner
                     status="info"
                     title="Lecture seule"
-                    description="Lire les profils et gérer les configurations de ce serveur reste possible. Écrire dans la machine demande COFFEELINK_COMMANDES."
+                    description="Lire les profils et gérer les configurations de ce serveur reste possible. Écrire dans la machine est refusé : COFFEELINK_COMMANDES est désactivé."
                 />
             )}
             {illisible && <Banner status="error" title="Profils indisponibles" description={illisible} />}

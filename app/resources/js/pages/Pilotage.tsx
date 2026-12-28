@@ -246,7 +246,7 @@ export default function Pilotage({ vue: initiale }: { vue: Vue }) {
                 <Banner
                     status="info"
                     title="Lecture seule"
-                    description="Ce serveur refuse les préparations et les réglages tant que COFFEELINK_COMMANDES n'est pas activé."
+                    description="Ce serveur refuse les préparations et les réglages : COFFEELINK_COMMANDES est désactivé."
                 />
             )}
             {vue.machines.map((m) => (

@@ -48,8 +48,7 @@ pub struct Config {
     pub port: u16,
     /// Adresse supplémentaire admise sur ce port, quand un NAT masque celle des machines.
     pub machine_source: Option<IpAddr>,
-    /// Autorise les tâches qui agissent sur une machine. Faux tant que la liaison n'a pas été
-    /// éprouvée en lecture sur la vraie machine.
+    /// Autorise les tâches qui agissent sur une machine ; sinon elles sont refusées avant la file.
     pub commandes: bool,
 }
 
