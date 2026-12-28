@@ -510,6 +510,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 name = "coffeelink"
 version = "0.1.0"
 dependencies = [
+ "coffeelink-core",
  "coffeelink-runtime",
  "coffeelink-store",
  "laravel-rust",
@@ -535,6 +536,7 @@ dependencies = [
 name = "coffeelink-runtime"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "coffeelink-core",
  "getrandom 0.4.4",
  "http-body-util",

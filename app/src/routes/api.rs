@@ -1,7 +1,7 @@
 use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
-use crate::http::handlers::{ecoute, etat, grains, statistiques};
+use crate::http::handlers::{boissons, commande, ecoute, etat, grains, recettes, statistiques};
 
 pub fn routes(route: &mut Router) {
     route.get("/status", etat::show);
@@ -10,6 +10,16 @@ pub fn routes(route: &mut Router) {
     route.delete("/ecoute", ecoute::destroy);
     route.get("/stats", statistiques::index);
     route.post("/stats", statistiques::store);
+    route.get("/beverages", boissons::index);
+    route.post("/beverages/import", boissons::lire);
+    route.get("/profiles", boissons::profils);
+    route.post("/profiles/import", boissons::lire_profils);
+    route.get("/model", boissons::modele);
+    route.post("/model", boissons::lire_modele);
+    route.post("/readall", boissons::tout_lire);
+    route.get("/recipes", recettes::index);
+    route.post("/recipes", recettes::store);
+    route.delete("/recipes", recettes::destroy);
     grains(route);
 }
 
@@ -23,7 +33,7 @@ fn grains(route: &mut Router) {
     route.post("/beanadapt/simulate", grains::simuler).middleware(corps);
     route.post("/beanadapt/creation", grains::composer).middleware(corps);
     route.post("/beanadapt/save", grains::ecrire).middleware(corps);
-    route.post("/command", grains::commander).middleware(corps);
+    route.post("/command", commande::store).middleware(corps);
     route.get("/beanpresets", grains::fiches);
     route.post("/beanpresets", grains::memoriser).middleware(photo);
     route.delete("/beanpresets", grains::oublier);

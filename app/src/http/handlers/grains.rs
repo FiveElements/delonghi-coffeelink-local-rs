@@ -246,13 +246,10 @@ pub fn choisir(runtime: &Runtime, machine: Option<&str>, corps: &Objet) -> Respo
     acceptee(runtime.choisir_grain(machine, emplacement), details)
 }
 
-/// Les actions sur la machine. Une seule pour l'instant : choisir le profil de grains actif.
-pub async fn commander(runtime: Inject<Runtime>, Query(cible): Query<Cible>, request: Request) -> Response {
-    match corps(&request) {
-        Ok(corps) if corps.get("action") == Some(&json!("selectBean")) => {
-            choisir(&runtime, cible.machine.as_deref(), &corps)
-        }
-        Ok(_) => mal_forme(&"action inconnue"),
+/// `selectBean` : choisir le profil de grains actif.
+pub(super) fn commander(runtime: &Runtime, machine: Option<&str>, request: &Request) -> Response {
+    match corps(request) {
+        Ok(corps) => choisir(runtime, machine, &corps),
         Err(refus) => refus,
     }
 }

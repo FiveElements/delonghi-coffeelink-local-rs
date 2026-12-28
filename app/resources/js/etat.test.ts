@@ -13,6 +13,7 @@ const ligne = (id: number, at: number): Ligne => ({
 const TACHE: Tache = {
     id: 't1',
     label: 'Lecture',
+    rang: 2,
     etat: 'attente',
     total: 3,
     faits: 0,

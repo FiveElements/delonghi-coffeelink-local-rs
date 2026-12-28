@@ -149,10 +149,11 @@ async fn une_ecriture_mal_formee_ne_part_jamais(app: Application) {
         fausse[champ] = valeur;
         app.post("/api/beanadapt/save").json(fausse).await.assert_status(400);
     }
-    for corps in
-        [json!({ "action": "selectBean", "beanId": 0 }), json!({ "action": "selectBean" }), json!({}), json!([])]
-    {
+    for corps in [json!({ "action": "selectBean", "beanId": 0 }), json!({ "action": "selectBean" })] {
         app.post("/api/command").json(corps).await.assert_status(400);
+    }
+    for corps in [json!({}), json!([])] {
+        app.post("/api/command").json(corps).await.assert_status(422);
     }
     for corps in [json!({ "from": 3, "to": 2 }), json!({ "to": 10 }), json!({ "from": -1 })] {
         app.post("/api/beanadapt/scan").json(corps).await.assert_status(400);

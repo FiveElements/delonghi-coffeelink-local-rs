@@ -48,11 +48,24 @@ fn ranger(base: &Base, donnee: &Donnee) -> Result<()> {
             genre: Some("beanSync".into()),
             data: objet(serde_json::to_value(synchro)?)?,
         }),
+        Contenu::Propriete { nom, lue } => {
+            let (genre, data) = (Some(lue.genre.to_owned()), lue.data.clone());
+            machine.enregistrer_propriete(&Propriete { nom: nom.clone(), at, genre, data })?;
+            match lue.data.get("modelKey") {
+                Some(cle) => machine.definir_meta("model", &modele(cle, &lue.data, at), at),
+                None => Ok(()),
+            }
+        }
     }
 }
 
 fn objet(valeur: Value) -> Result<Objet> {
     Ok(serde_json::from_value(valeur)?)
+}
+
+/// Le modèle, tel que la version Node.js le mémorise.
+fn modele(cle: &Value, data: &Objet, at: i64) -> Value {
+    json!({ "key": cle, "serial": data.get("serial"), "machineName": data.get("machineName"), "at": at })
 }
 
 #[cfg(test)]

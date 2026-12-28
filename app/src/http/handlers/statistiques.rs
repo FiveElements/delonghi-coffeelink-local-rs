@@ -14,7 +14,7 @@ const DE_L_APPLICATION: [u16; 15] =
     [105, 106, 108, 115, 3000, 3001, 3003, 3017, 3021, 3025, 3047, 3048, 3077, 3078, 3080];
 /// Plages (premier identifiant, quantité) qui couvrent les compteurs dont le sens est connu.
 const PLAGES_CONNUES: [(u16, u8); 3] = [(100, 10), (3001, 10), (3017, 10)];
-const TOUTES_LES_PLAGES: [(u16, u8); 8] =
+pub(super) const TOUTES_LES_PLAGES: [(u16, u8); 8] =
     [(100, 10), (3001, 10), (3011, 10), (3021, 10), (3039, 10), (23000, 10), (23009, 10), (43011, 10)];
 
 const IDS_MAX: usize = 40;

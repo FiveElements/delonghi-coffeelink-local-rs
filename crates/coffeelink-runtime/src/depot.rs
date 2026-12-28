@@ -4,6 +4,7 @@
 //! le verrou d'une session.
 
 use coffeelink_core::grains::{Profil, Synchro};
+use coffeelink_core::recettes::Lue;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Donnee {
@@ -24,4 +25,9 @@ pub enum Contenu {
         profil: Profil,
     },
     SynchroGrains(Synchro),
+    /// Une recette, des noms ou le modèle, sous la forme que la version Node.js range en base.
+    Propriete {
+        nom: String,
+        lue: Lue,
+    },
 }

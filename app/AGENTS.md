@@ -9,7 +9,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - La machine ne garde qu'**un seul** interlocuteur local : ne jamais lancer l'écoute pendant que le
   serveur Node.js la pilote.
 - **Commandes actives par défaut** : tout ce qui agit sur la machine est un `Genre::Commande`, refusé
-  avec `COFFEELINK_COMMANDES=false`. Une commande servie n'est jamais renvoyée d'office.
+  avec `COFFEELINK_COMMANDES=false`. Une commande servie n'est jamais renvoyée d'office ; un arrêt
+  passe devant tout le reste.
 - Ne jamais écrire une clé LAN dans un journal, une réponse HTTP, un test ou un commit.
 - Le schéma SQLite reste **v4** tant qu'un retour à la version Node.js doit rester possible. Diesel est
   synchrone : jamais d'écriture sous le verrou d'une session.
@@ -23,7 +24,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `src/enregistrement.rs` — range en base, dans son propre fil, ce que le runtime dépose.
 - `src/http/` — handlers et middlewares ; `src/routes/` — `web.rs`, `api.rs`.
 - `resources/js/pages/` — pages Inertia ; `resources/js/etat.ts` — état reçu par SSE ;
-  `resources/js/compteurs.ts` — compteurs relus dans la base.
+  `resources/js/compteurs.ts` — compteurs relus dans la base ; `resources/js/boissons.ts` et
+  `resources/js/boissons/` — boissons, recettes et suivi d'une préparation.
 - `src/grains.rs`, `resources/js/grains/` — configurations mémorisées et visuels des grains ; les
   trames sont dans `coffeelink-core`. Illustrations de `public/grains/` : propriété de De'Longhi.
 - `tests/` — tests HTTP (`#[laravel::test]`).

@@ -5,6 +5,9 @@ use std::net::SocketAddr;
 use std::sync::mpsc;
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD as STANDARD;
+use coffeelink_core::boisson::Reglage;
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
 use coffeelink_runtime::{
     Attente, Config, ConfigMachine, Contenu, Generation, Genre, Pas, Rang, Refus, Runtime, Tache, VueMachine,
@@ -457,4 +460,80 @@ async fn sans_autorisation_rien_n_agit_sur_la_machine() {
     let rt = lancer(Config { commandes: true, ..serveur() }, [machine(None)]);
     rt.demarrer().await.unwrap();
     assert_eq!(rt.demander(None, agir()).unwrap().position, 0);
+}
+
+/// Les trames servies pendant quelques visites, sans leur horodatage.
+async fn visites(flux: &mut TcpStream, session: &mut SessionLan, nombre: usize) -> Vec<Vec<u8>> {
+    let mut trames = Vec::new();
+    for _ in 0..nombre {
+        let visite = visiter(flux, session).await;
+        let p = &visite["data"]["properties"][0]["property"];
+        if p["name"] == "data_request" {
+            let octets = STANDARD.decode(p["value"].as_str().unwrap()).unwrap();
+            trames.push(octets[..octets.len() - 4].to_vec());
+        }
+    }
+    trames
+}
+
+#[tokio::test]
+async fn une_preparation_part_une_fois_et_l_arret_passe_devant() {
+    let rt = lancer(Config { commandes: true, ..serveur() }, [machine(None)]);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+
+    let cafe = rt.preparer(None, "Espresso", 1, 2, &[Reglage { id: 1, value: 40 }]).unwrap();
+    rt.preparer(None, "Espresso", 1, 2, &[Reglage { id: 1, value: 40 }]).unwrap();
+    let servies = visites(&mut flux, &mut session, 9).await;
+    assert_eq!(servies.iter().filter(|t| **t == cafe.trame).count(), 1);
+    assert_eq!(seule(&rt).file.encours.unwrap().preparation, Some(1));
+
+    let arret = rt.arreter(None, 1, 2).unwrap();
+    assert_eq!(arret.enfilee.position, 0);
+    let servies = visites(&mut flux, &mut session, 9).await;
+    let agissent: Vec<_> = servies.iter().filter(|t| t[2] == 0x83).collect();
+    assert_eq!(agissent, [&arret.trame], "le second café, pas encore parti, est annulé");
+}
+
+#[tokio::test]
+async fn une_recette_lue_est_deposee_et_une_trame_abimee_ne_l_est_pas() {
+    let (depot, donnees) = mpsc::channel();
+    let rt = Runtime::new(serveur(), [machine(None)], &depot);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+    let propriete = |valeur: &str| {
+        json!({ "properties": [{ "property": { "name": "d039_1_rec_espresso", "value": valeur } }] }).to_string()
+    };
+
+    rt.lire_proprietes(None, "Boissons", &["d039_1_rec_espresso".to_owned()]).unwrap();
+    visites(&mut flux, &mut session, 2).await;
+    let reference: Value = serde_json::from_str(include_str!("../../../fixtures/boissons.json")).unwrap();
+    let cas = reference["proprietes"].as_array().unwrap();
+    let valeur = |nom: &str| cas.iter().find(|c| c["nom"] == nom).unwrap()["valeur"].as_str().unwrap().to_owned();
+    pousser(&mut flux, &mut session, &propriete(&valeur("valeurs"))).await;
+    pousser(&mut flux, &mut session, &propriete(&valeur("corrompue"))).await;
+
+    let recues: Vec<_> = donnees.try_iter().map(|d| d.contenu).collect();
+    let [Contenu::Propriete { nom, lue }] = &recues[..] else { panic!("{recues:?}") };
+    assert_eq!((nom.as_str(), lue.genre, &lue.data["profileId"]), ("d039_1_rec_espresso", "values", &json!(3)));
+    assert_eq!(seule(&rt).file.encours.unwrap().faits, 1);
+}
+
+#[tokio::test]
+async fn un_arret_ne_cede_pas_sa_visite_a_la_presence() {
+    let rt = lancer(Config { commandes: true, ..serveur() }, [machine(None)]);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+    rt.ecouter(None).unwrap();
+    for _ in 0..5 {
+        visiter(&mut flux, &mut session).await;
+    }
+    rt.arreter(None, 1, 1).unwrap();
+    // La sixième visite aurait dû redire la présence.
+    let mut noms = Vec::new();
+    for _ in 0..2 {
+        let visite = visiter(&mut flux, &mut session).await;
+        noms.push(visite["data"]["properties"][0]["property"]["name"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(noms, ["data_request", "device_connected"]);
 }

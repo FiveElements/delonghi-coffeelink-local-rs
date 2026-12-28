@@ -39,6 +39,10 @@ export interface File {
 export interface Tache {
     id: string;
     label: string;
+    /** 0 pour un arrêt. */
+    rang: number;
+    /** La boisson que cette tâche fait couler. */
+    preparation?: number;
     etat: 'attente' | 'encours' | 'faite' | 'interrompue' | 'echouee' | 'annulee';
     total: number;
     faits: number;
