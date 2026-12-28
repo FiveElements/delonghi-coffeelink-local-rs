@@ -6,15 +6,19 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
+import { Bean, BookmarkPlus, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 
 import { Cadre } from '../Cadre';
-import { appeler, nomMachine, useEtat, type Vue, type VueMachine } from '../etat';
+import { ChoixMachine } from '../ChoixMachine';
+import { appeler, useEtat, type Vue, type VueMachine } from '../etat';
+import { useMachineChoisie } from '../machine';
 import { Affiche } from '../grains/Affiche';
 import { Affinage } from '../grains/Affinage';
 import { Creation } from '../grains/Creation';
@@ -35,6 +39,12 @@ import { EditionFiche, EditionProfil } from '../grains/Edition';
 
 /** Les emplacements que la machine laisse écrire. */
 const EMPLACEMENTS = [1, 2, 3, 4, 5];
+
+const COLONNES = { minWidth: 320, max: 3 };
+
+/** Le temps de lire la base : trois fiches de la hauteur ordinaire. */
+const ATTENTE = [0, 1, 2];
+const HAUTEUR_FICHE = 152;
 
 type Fenetre =
     | { type: 'profil'; grain: Grain; brouillon: Brouillon }
@@ -268,6 +278,7 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
                     <Heading level={2}>Dans la machine</Heading>
                     <Button
                         label="Lire les profils"
+                        icon={<Icon icon={RefreshCw} />}
                         isLoading={suivi.enCours !== null}
                         isDisabled={machine.probleme !== null}
                         clickAction={lire}
@@ -282,12 +293,15 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
                 )}
                 {tableau && tableau.beans.length === 0 && (
                     <EmptyState
-                        isCompact
+                        icon={<Icon icon={Bean} size="lg" />}
                         title="Aucun profil lu"
                         description="Lire les profils lance l'écoute de la machine, et ne change rien à ses réglages."
                     />
                 )}
-                <Grid columns={{ minWidth: 320, max: 3 }} gap={4}>
+                <Grid columns={COLONNES} gap={4}>
+                    {!tableau &&
+                        !illisible &&
+                        ATTENTE.map((i) => <Skeleton key={i} index={i} height={HAUTEUR_FICHE} radius={4} />)}
                     {tableau?.beans.map((grain) => (
                         <Profil
                             key={grain.index}
@@ -309,18 +323,19 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
                     <Heading level={2}>Mémorisées sur ce serveur</Heading>
                     <Button
                         label="Nouvelle configuration"
+                        icon={<Icon icon={Plus} />}
                         isDisabled={!tableau}
                         onClick={() => ouvrir({ type: 'creation' })}
                     />
                 </HStack>
                 {tableau && tableau.presets.length === 0 && (
                     <EmptyState
-                        isCompact
+                        icon={<Icon icon={BookmarkPlus} size="lg" />}
                         title="Aucune configuration"
                         description="Garder ici les réglages d'un café permet de les remettre dans la machine plus tard."
                     />
                 )}
-                <Grid columns={{ minWidth: 320, max: 3 }} gap={4}>
+                <Grid columns={COLONNES} gap={4}>
                     {tableau?.presets.map((fiche) => (
                         <Affiche
                             key={fiche.id}
@@ -329,7 +344,6 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
                             actions={
                                 <Button
                                     label="Ouvrir"
-                                    size="sm"
                                     onClick={() => ouvrir({ type: 'fiche', fiche, brouillon: brouillonDe(fiche) })}
                                 />
                             }
@@ -373,6 +387,7 @@ function Profil({ machine, grain, actif, mesure, blocage, onActiver, onAffiner, 
         <Affiche
             objet={grain}
             photo={adressePhoto(machine, grain)}
+            enAvant={actif}
             repere={`Profil ${grain.index}`}
             marques={
                 (actif || supprime) && (
@@ -390,7 +405,6 @@ function Profil({ machine, grain, actif, mesure, blocage, onActiver, onAffiner, 
                                 label={
                                     manque > 0 ? `Affiner : encore ${manque} café${manque > 1 ? 's' : ''}` : 'Affiner'
                                 }
-                                size="sm"
                                 isDisabled={manque > 0}
                                 onClick={onAffiner}
                             />
@@ -398,13 +412,12 @@ function Profil({ machine, grain, actif, mesure, blocage, onActiver, onAffiner, 
                         {!actif && !supprime && (
                             <Button
                                 label="Activer"
-                                size="sm"
                                 isDisabled={blocage !== null}
                                 tooltip={blocage ?? undefined}
                                 onClick={onActiver}
                             />
                         )}
-                        <Button label="Régler" size="sm" onClick={onRegler} />
+                        <Button label="Régler" icon={<Icon icon={SlidersHorizontal} />} onClick={onRegler} />
                     </>
                 )
             }
@@ -414,22 +427,14 @@ function Profil({ machine, grain, actif, mesure, blocage, onActiver, onAffiner, 
 
 export default function PageGrains({ vue: initiale }: { vue: Vue }) {
     const { vue, branche } = useEtat(initiale);
-    const [choisie, setChoisie] = useState(vue.machines[0]?.id);
-    const machine = vue.machines.find((m) => m.id === choisie);
+    const { machine, choisir } = useMachineChoisie(vue.machines);
     return (
         <Cadre
             titre="Grains"
             branche={branche}
             description="Mouture, température et arôme de chaque café. Tout se calcule ici, sans le cloud De'Longhi."
         >
-            {vue.machines.length > 1 && (
-                <Selector
-                    label="Machine"
-                    options={vue.machines.map((m) => ({ value: m.id, label: nomMachine(m) }))}
-                    value={choisie}
-                    onChange={(id: string | null) => id && setChoisie(id)}
-                />
-            )}
+            <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
             {machine && <Grains key={machine.id} machine={machine} commandes={vue.commandes} />}
         </Cadre>
     );

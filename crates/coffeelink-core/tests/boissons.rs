@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use coffeelink_core::boisson::{self, Action, Mode, Refus, Reglage};
-use coffeelink_core::catalogue::{catalogue, fiche, info};
-use coffeelink_core::ecam::trame_entiere;
+use coffeelink_core::catalogue::{catalogue, fiche, generation, info};
+use coffeelink_core::ecam::{Generation, trame_entiere};
 use coffeelink_core::recettes::{self, Borne};
 use serde_json::{Value, json};
 
@@ -25,6 +25,7 @@ fn les_catalogues_sont_ceux_de_typescript() {
     for (cle, m) in r["modeles"].as_object().unwrap() {
         let c = catalogue(Some(cle));
         assert_eq!(json!([c.cle, c.repli, c.modele.n_profiles]), json!([m["cle"], m["repli"], m["profils"]]), "{cle}");
+        assert_eq!(generation(cle) == Generation::Striker, m["striker"] == true, "{cle}");
         let ids: Vec<_> = c.boissons.iter().map(|b| b.id.to_string()).collect();
         assert_eq!(ids.join(" "), m["ids"].as_str().unwrap(), "{cle}");
         let ingredients: Vec<_> =

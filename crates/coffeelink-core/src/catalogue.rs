@@ -10,6 +10,8 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::ecam::Generation;
+
 /// Modèle supposé tant que la machine n'a pas dit le sien : l'emprunt est toujours signalé.
 pub const MODELE_PAR_DEFAUT: &str = "17055";
 
@@ -57,6 +59,13 @@ pub fn fiche(cle: &str) -> Option<&'static Value> {
     MODELES.models.get(cle)
 }
 
+/// La génération d'un modèle, par la règle de l'application officielle : son identifiant contient
+/// « striker ». Un modèle inconnu passe pour classique, comme celui par défaut.
+pub fn generation(cle: &str) -> Generation {
+    let identifiant = fiche(cle).and_then(|f| f["appModelId"].as_str()).unwrap_or_default();
+    if identifiant.to_ascii_lowercase().contains("striker") { Generation::Striker } else { Generation::Classic }
+}
+
 /// Version de la table des modèles, et leur nombre.
 pub fn table_des_modeles() -> (&'static Value, usize) {
     (&MODELES.version, MODELES.models.len())
@@ -102,6 +111,11 @@ const LIBELLES: [(u8, &str, &str, &str); 28] = [
     (234, "Recette perso 5", "cstm_recipe_05", "perso"),
     (235, "Recette perso 6", "cstm_recipe_06", "perso"),
 ];
+
+/// Libellé et nom d'une boisson connue, même si aucun modèle en service ne la prépare.
+pub fn libelle(id: u8) -> Option<(&'static str, &'static str)> {
+    LIBELLES.iter().find(|(connue, ..)| *connue == id).map(|&(_, libelle, slug, _)| (libelle, slug))
+}
 
 /// La boisson préparée avec la configuration de grains active.
 const GRAINS: &str = "bs_recipe_01";

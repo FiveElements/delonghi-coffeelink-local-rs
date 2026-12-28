@@ -9,6 +9,7 @@ use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD as STANDARD;
 use coffeelink_core::boisson::Reglage;
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
+use coffeelink_core::taches::VueTache;
 use coffeelink_runtime::{
     Attente, Config, ConfigMachine, Contenu, Generation, Genre, Pas, Rang, Refus, Runtime, Tache, VueMachine,
 };
@@ -46,6 +47,12 @@ fn seconde(ip: &str) -> ConfigMachine {
 /// Un runtime dont personne n'enregistre les lectures.
 fn lancer(serveur: Config, machines: impl IntoIterator<Item = ConfigMachine>) -> Runtime {
     Runtime::new(serveur, machines, &mpsc::channel().0)
+}
+
+/// La tâche en cours, ou celle qui vient de finir : l'annonce peut l'avoir déjà conclue.
+fn derniere(rt: &Runtime) -> VueTache {
+    let file = seule(rt).file;
+    file.encours.or_else(|| file.finies.into_iter().next()).unwrap()
 }
 
 fn seule(rt: &Runtime) -> VueMachine {
@@ -289,7 +296,7 @@ async fn une_striker_recoit_et_envoie_ses_propres_proprietes() {
 async fn une_machine_qui_rouvre_une_session_a_chaque_visite_est_servie() {
     let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
-    rt.lire_statistiques(None, &[(100, 10)]).unwrap();
+    rt.lire_statistiques(None, &[(100, 10)], false).unwrap();
     let mut servies = Vec::new();
     // Relevé sur une ECAM réelle : une session par annonce, une seule visite par session.
     for _ in 0..2 {
@@ -379,9 +386,9 @@ async fn les_compteurs_se_lisent_au_rythme_de_la_machine() {
     let mut session = ouvrir_session(&mut flux).await;
 
     let plages = [(100, 10), (3000, 1)];
-    let demande = rt.lire_statistiques(None, &plages).unwrap();
+    let demande = rt.lire_statistiques(None, &plages, false).unwrap();
     assert_eq!((demande.id.as_str(), demande.position, demande.fusionnee), ("t1", 0, false));
-    assert!(rt.lire_statistiques(None, &plages).unwrap().fusionnee, "deux clics, une seule lecture");
+    assert!(rt.lire_statistiques(None, &plages, false).unwrap().fusionnee, "deux clics, une seule lecture");
     assert!(seule(&rt).ecoute_jusqua.is_some(), "demander une lecture lance l'écoute");
 
     let reponse = json!({ "properties": [{ "property": { "name": "data_response", "value": COMPTEUR } }] }).to_string();
@@ -396,7 +403,7 @@ async fn les_compteurs_se_lisent_au_rythme_de_la_machine() {
         if trames.len() == 1 {
             // Un état poussé de lui-même ne doit pas passer pour la réponse aux compteurs.
             pousser_etat(&mut flux, &mut session).await;
-            assert_eq!(seule(&rt).file.encours.unwrap().faits, 0);
+            assert_eq!(derniere(&rt).faits, 0);
         }
         if trames.len() != 2 {
             pousser(&mut flux, &mut session, &reponse).await;
@@ -404,7 +411,7 @@ async fn les_compteurs_se_lisent_au_rythme_de_la_machine() {
     }
     // Octets 0 à 5 : commande 0xA2 puis identifiant ; la troisième visite n'a plus rien à demander.
     assert_eq!(trames, ["DQiiDwBk", "DQiiDwu4", "DQV1D9ol"]);
-    assert_eq!(seule(&rt).file.encours.unwrap().faits, 2);
+    assert_eq!(derniere(&rt).faits, 2);
     let recues: Vec<_> = donnees.try_iter().map(|d| (d.machine, d.contenu)).collect();
     assert_eq!(recues, vec![("m1".into(), Contenu::Statistiques(vec![(3000, 9105)])); 2]);
 }
@@ -414,7 +421,7 @@ async fn arreter_l_ecoute_abandonne_les_lectures_en_le_disant() {
     let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
     let mut session = ouvrir_session(&mut flux).await;
-    rt.lire_statistiques(None, &[(100, 10)]).unwrap();
+    rt.lire_statistiques(None, &[(100, 10)], false).unwrap();
     rt.arreter_ecoute(None).unwrap();
     let file = seule(&rt).file;
     assert_eq!((file.total, file.finies[0].motif.as_deref()), (0, Some("écoute arrêtée")));
@@ -486,7 +493,7 @@ async fn une_preparation_part_une_fois_et_l_arret_passe_devant() {
     rt.preparer(None, "Espresso", 1, 2, &[Reglage { id: 1, value: 40 }]).unwrap();
     let servies = visites(&mut flux, &mut session, 9).await;
     assert_eq!(servies.iter().filter(|t| **t == cafe.trame).count(), 1);
-    assert_eq!(seule(&rt).file.encours.unwrap().preparation, Some(1));
+    assert_eq!(derniere(&rt).preparation, Some(1));
 
     let arret = rt.arreter(None, 1, 2).unwrap();
     assert_eq!(arret.enfilee.position, 0);
@@ -516,7 +523,7 @@ async fn une_recette_lue_est_deposee_et_une_trame_abimee_ne_l_est_pas() {
     let recues: Vec<_> = donnees.try_iter().map(|d| d.contenu).collect();
     let [Contenu::Propriete { nom, lue }] = &recues[..] else { panic!("{recues:?}") };
     assert_eq!((nom.as_str(), lue.genre, &lue.data["profileId"]), ("d039_1_rec_espresso", "values", &json!(3)));
-    assert_eq!(seule(&rt).file.encours.unwrap().faits, 1);
+    assert_eq!(derniere(&rt).faits, 1);
 }
 
 #[tokio::test]

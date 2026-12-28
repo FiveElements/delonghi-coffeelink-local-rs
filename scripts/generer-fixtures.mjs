@@ -222,7 +222,8 @@ ecrire("parametres.json", {
   const boissons = {}, modeles = {};
   for (const cle of [...B.MODEL_KEYS, "00000", ""]) {
     const c = B.catalogFor(cle);
-    modeles[cle] = { cle: c.key, repli: c.fallback, profils: c.model.nProfiles, ids: c.beverages.map((b) => b.id).join(" "), ingredients: c.beverages.map((b) => b.ingredients.join(",")).join(" ") };
+    const striker = /striker/i.test(String((cle ? B.modelSheet(cle) : null)?.appModelId ?? c.model.appModelId ?? ""));
+    modeles[cle] = { cle: c.key, repli: c.fallback, striker, profils: c.model.nProfiles, ids: c.beverages.map((b) => b.id).join(" "), ingredients: c.beverages.map((b) => b.ingredients.join(",")).join(" ") };
     for (const b of c.beverages) boissons[b.id] = [b.label, b.slug, b.category, b.unaddressable, b.bounds, ...[1, 2, 5].map((p) => c.profileProp(b, p))];
   }
   const parametres = Array.from({ length: 41 }, (_, id) => { const i = B.paramInfo(id); return [i.name, i.label, i.unit, i.kind]; });
@@ -285,6 +286,120 @@ ecrire("parametres.json", {
     profils: [1, 5, 255].map((p) => [p, hex(duServeur("frameSendProfile")(p))]),
     familles: P.ALL_PROFILE_PROPS.map((p) => [p.prop, p.kind, p.profileId ?? null]),
     proprietes: proprietes.map(([n, octets]) => { const valeur = Buffer.from(octets).toString("base64"); return { nom: n, valeur, attendu: essai(() => decoder(n, valeur)) }; }),
+  });
+}
+
+// Les compteurs nommés, et les sommes de contrôle.
+{
+  const C = await importer("compteurs.ts"), P = await importer("profiles.ts"), B = await importer("beverages.ts");
+  const hex = (o) => Buffer.from(o).toString("hex");
+  // Ces fonctions ne vivent que dans le serveur, qui ne s'importe pas : on évalue ses propres lignes.
+  const serveur = readFileSync(join(source, "server.ts"), "utf8");
+  const fonction = (nom) => new Function("return " + stripTypeScriptTypes(serveur.match(new RegExp("^function " + nom + "\\([\\s\\S]*?^\\}", "m"))[0]))();
+  const table = (nom) => new Function("return " + serveur.match(new RegExp("^const " + nom + "\\b[^=]*= (\\{[\\s\\S]*?^\\});", "m"))[1])();
+  const trame = new Function("seal", "return " + serveur.match(/^const frameChecksums = (.*);$/m)[1])((o) => sceller([...o]))();
+
+  const valeurs = ["314", "0", "-3", " 12 ", "9007199254740991", '{"espresso":12,"coffee":3}', '{"a":"4","b":"x"}', '{"a":true,"b":2}', '{"a":1.5}', '{"a":-1,"b":1}', '{"a":2.0}', "{}", '{"a":"x"}', "[1,2]", "{abc}", "3.5", "+3", "0x10", "1e3", "abc", "true", "null", "0BKiDwu4AAAjkS7A"];
+  const decoder = (t) => { try { return P.decodeChecksums(Buffer.from(t).toString("base64")); } catch { return null; } };
+  const somme = (n, ...reste) => { const t = [0xd0, 0, 0xa3, 0xf0, ...Array.from({ length: n }, (_, i) => [i, 255 - i]).flat(), 0xab, 0xcd, 0x12, 0x34, ...reste, 0, 0]; t[1] = t.length - 1; return sceller(t); };
+  const abimee = somme(5); abimee[6] ^= 1;
+  const autre = [...somme(5)]; autre[2] = 0xa2;
+  const trames = [...[0, 1, 5, 10, 11].map((n) => somme(n)), somme(3, 9), [...somme(5), 1, 2, 3, 4], abimee, somme(5).slice(0, -1), sceller(autre), [0xd0, 5, 0xa3, 0xf0, 0, 0], []];
+  const a = decoder(somme(5)), b = { ...decoder(somme(5)), names: 1, profiles: { ...a.profiles, 2: 7 } }, c = { ...a, customRecipes: 0, profiles: { 1: 1 } };
+  const releves = [null, a, b, c, { names: a.names }];
+  const paires = releves.flatMap((x) => releves.map((y) => [x, y])).filter(([, y]) => !y || y.profiles);
+  const diff = fonction("diffChecksums"), stale = fonction("staleFromChecksums");
+  ecrire("compteurs.json", {
+    compteurs: Object.entries(C.COMPTEURS).map(([nom, i]) => [nom, { cle: i.key ?? null, boisson: i.beverageId ?? null, source: i.source, famille: i.famille, diviseur: i.divisor ?? null, unite: i.unit ?? null, libelle: i.beverageId ? B.beverageMeta(i.beverageId).label : null, slug: i.beverageId ? B.beverageMeta(i.beverageId).slug : null }]),
+    portees: C.PORTEES,
+    lectures: valeurs.map((v) => [v, C.lireCompteur(v)]),
+    conversions: [0, 1, 99, 100, 101, 2000, 2469000, 4294967295].map((v) => [v, C.valeurAffichee("d553_water_tot_qty", v), C.valeurAffichee("d552_cnt_calc_tot", v)]),
+    connus: Object.entries(table("STAT_MEANINGS")).map(([id, s]) => [Number(id), s.key, s.divisor ?? null]),
+    mots: Object.entries(table("SYNC_MEANINGS")).map(([id, s]) => [Number(id), s.key, s.unit ?? null]),
+    sommes: { demande: hex(trame), trames: trames.map((t) => ({ valeur: Buffer.from(t).toString("base64"), attendu: decoder(t) })), paires: paires.map(([avant, apres]) => ({ avant, apres, changes: diff(avant, apres), perimees: stale({ checksums: apres, checksumsAtImport: avant }) })) },
+  });
+}
+
+// Les écritures dans les profils et les réglages. Les routes de `server.ts` décident de ce qui part :
+// on exécute leur texte, tel quel, face à une fausse machine qui ne retient que la trame.
+{
+  const P = await importer("profiles.ts"), T = await importer("transfert.ts"), B = await importer("beverages.ts");
+  const { encodeBeanName } = await importer("bean-adapt.ts");
+  const { encodeDispense, MODE, ACT } = await importer("trame-boisson.ts");
+  const { decodeSettings } = await importer("parametres.ts");
+  const texte = readFileSync(join(source, "server.ts"), "utf8").replaceAll("\r", "");
+  const extraire = (motif) => { const m = motif.exec(texte); if (!m) throw new Error(`introuvable dans server.ts : ${motif}`); return m[0]; };
+  const fonction = (nom) => new RegExp(`^(async )?function ${nom}\\([\\s\\S]*?^\\}$`, "m");
+  const table = (nom) => new RegExp(`^const ${nom}\\b[\\s\\S]*?^[\\]}];$`, "m");
+  const S = new Function("encodeBeanName", "PROFILE_NAME_PROPS", "CUSTOM_NAME_PROPS", "STRIDE_CLASSIC", stripTypeScriptTypes([
+    /^function crc16\(.*$/m, /^function seal\(.*$/m, fonction("frameSetNames"), fonction("frameSetFavorites"),
+    /^const frameParamRead95 = [\s\S]*?;$/m, /^const frameParamWrite = [\s\S]*?;$/m, /^const MONITOR_MODES.*$/m, /^const frameMonitorMode.*$/m,
+    table("REGLAGES"), /^const REGLAGE_PAR_CLE.*$/m, table("REGLAGE_PROPS"), fonction("readNames"),
+    fonction("renameProfile"), fonction("setFavoriteProfile"), fonction("writeSettings"),
+  ].map(extraire).join("\n")) + `
+    const RANG = {}, datapointValue = (t) => t, startProgram = () => ({}), startImport = () => null, postLocalReg = async () => null, tacheRendue = () => ({}), noteReglages = () => {};
+    return { frameSetNames, frameSetFavorites, frameParamRead95, frameParamWrite, frameMonitorMode, REGLAGES, REGLAGE_PROPS, renameProfile, setFavoriteProfile, writeSettings };`)(encodeBeanName, P.PROFILE_NAME_PROPS, P.CUSTOM_NAME_PROPS, P.STRIDE_CLASSIC);
+  const hex = (o) => Buffer.from(o).toString("hex");
+  const issue = async (f) => { try { const r = await f(); return { ...r, trame: r.frameHex.replaceAll(" ", "") }; } catch { return null; } };
+  const catalog = B.catalogFor("17055");
+  const machine = (modele = {}, reglages = {}) => ({
+    gen: "classic", activeProfile: 1, catalog: { ...catalog, byId: catalog.byId, model: { ...catalog.model, ...modele } },
+    store: { getMeta: () => reglages, machineView: () => ({ props: {} }) },
+  });
+
+  const noms = [], favoris = [];
+  for (const kind of ["profile", "custom"]) for (const index of [0, 1, 3, 4, 5, 6, 7]) for (const name of ["Alix", "Été à l'œ", "dix-lettre", "onze-lettre", "Ω".repeat(10), "☕🫘", "y".repeat(8) + "🫘", "y".repeat(9) + "🫘", " a "]) {
+    const icon = (index * 41) % 256;
+    const r = await issue(() => S.renameProfile(machine(), { kind, index, name, icon }));
+    noms.push({ kind, index, name, icon, trame: r?.trame ?? null, relue: r?.reread ?? null });
+  }
+  for (const [profileId, beverageIds] of [[1, [1]], [5, [7, 1, 200, 230]], [0, [1]], [6, [1]], [2, [99]], [3, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]], [3, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]]]) {
+    const r = await issue(() => S.setFavoriteProfile(machine(), { profileId, beverageIds }));
+    favoris.push({ profileId, beverageIds, trame: r?.trame ?? null });
+  }
+
+  const enregistrements = [];
+  for (const [boisson, profil] of [[1, 1], [230, 5], [255, 63], [1, 64]]) for (const reglages of [[{ id: 1, value: 40 }], [{ id: 12, value: 1 }, { id: 9, value: 300 }, { id: 2, value: 5 }], [{ id: 1, value: 0 }, { id: 2, value: 255 }, { id: 15, value: 65535 }], [{ id: 2, value: 256 }]]) {
+    let trame = null;
+    try { trame = hex(encodeDispense(boisson, profil, MODE.DONTCARE, ACT.SAVE, reglages).bytes); } catch {}
+    enregistrements.push({ boisson, profil, reglages, trame });
+  }
+
+  const PERSO = catalog.byId(230).ingredients, transferts = [];
+  const r = (...couples) => couples.map(([id, value]) => ({ id, value }));
+  for (const params of [r(), r([1, 40]), r([9, 100]), r([1, 0], [9, 0]), r([15, 200]), r([15, 200], [13, 3]), r([13, 3]), r([1, 40], [15, 200]), r([9, 100], [1, 40], [27, 2]), r([1, 40], [1, 50]),
+    r([1, 40], [2, 4], [4, 0], [9, 100], [12, 0], [24, 1], [25, 1], [28, 2]), r([1, 40], [2, 255], [4, 0]), r([1, 900], [2, 3], [4, 0])])
+    for (const cible of [PERSO, [15], [1, 2], []]) {
+      const plan = T.planTransfert({ params, cibleParams: cible });
+      transferts.push({ params, cible, attendu: { params: plan.params, retires: plan.retires, absents: plan.absents, raison: plan.raison } });
+    }
+
+  ecrire("profils.json", { noms, favoris, enregistrements, transferts, modes: [0, 1, 2].map((m) => hex(S.frameMonitorMode(m))) });
+
+  const drapeaux = [...new Set(S.REGLAGES.flatMap((x) => [x.supporte, ...(x.bits ?? []).map((b) => b.supporte)]))].filter(Boolean);
+  const tous = Object.fromEntries(drapeaux.map((d) => [d, true])), aucun = Object.fromEntries(drapeaux.map((d) => [d, false]));
+  const ordres = [];
+  const ordonner = async (modele, lue, corps) => {
+    const r = await issue(() => S.writeSettings(machine(modele === "tous" ? tous : aucun, lue === null ? {} : { 63: { value: lue } }), corps));
+    ordres.push({ modele, lue, corps, attendu: r && { addr: r.addr, value: r.value, trame: r.trame } });
+  };
+  for (const x of S.REGLAGES) if (!x.bits) for (const value of [x.min - 1, x.min, x.min + 1, x.max, x.max + 1, 1.5]) await ordonner("tous", null, { cle: x.cle, value });
+  for (const b of S.REGLAGES.flatMap((x) => x.bits ?? [])) for (const on of [true, false]) for (const lue of [null, 0, 1, 4, 0x15, 0x3d, 0x80, 255]) await ordonner("tous", lue, { cle: b.cle, on });
+  for (const cle of ["waterHardness", "temperature", "autoOff", "autoStartHour"]) await ordonner("aucun", 0, { cle, value: 1 });
+  for (const cle of ["buzzer", "cupLight", "autoStart"]) await ordonner("aucun", 0, { cle, on: true });
+  await ordonner("tous", 0, { cle: "inconnu", value: 1 });
+
+  const trame = (...o) => { const t = [0xd0, 0, 0x95, 0x0f, ...o, 0, 0]; t[1] = t.length - 1; return sceller(t); };
+  const bonne = trame(0, 61, 0, 0, 0, 2, 1, 2, 3, 4);
+  const reponses = [
+    bonne, [...bonne, 1, 2, 3, 4], bonne.slice(0, 12), bonne.map((o, i) => (i === 9 ? o ^ 1 : o)), trame(0, 63, 0, 0, 0, 0x14), trame(0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 1),
+    trame(0, 63), trame(0, 63, 1, 2, 3), trame(0, 63, 0, 0, 0, 1, 9, 9), trame(), [0xd0, 5, 0x95], [], sceller([0xd0, 0x0b, 0xa2, 0x0f, 0, 61, 0, 0, 0, 2, 0, 0]),
+  ].map((o) => { const valeur = Buffer.from(o).toString("base64"); let attendu = null; try { attendu = decodeSettings(valeur).entries.map((e) => [e.addr, e.value]); } catch {} return { valeur, attendu }; });
+  ecrire("reglages.json", {
+    table: S.REGLAGES.map((x) => ({ addr: x.addr, cle: x.cle, supporte: x.supporte, min: x.min, max: x.max, proprietes: S.REGLAGE_PROPS[x.addr] ?? null, bits: (x.bits ?? []).map((b) => [b.cle, b.bit, !!b.inverse, b.supporte]) })),
+    lectures: [[50, 1], [64, 2], [999, 1], [1000, 255], [65535, 3]].map(([a, q]) => [a, q, hex(S.frameParamRead95(a, q))]),
+    ecritures: [[50, 1], [63, 255], [999, 0], [1000, 256], [65535, 4294967295]].map(([a, v]) => [a, v, hex(S.frameParamWrite(a, v))]),
+    ordres, reponses,
   });
 }
 

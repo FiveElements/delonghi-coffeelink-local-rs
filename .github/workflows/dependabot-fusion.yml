@@ -1,0 +1,51 @@
+# Fusionne une PR de Dependabot dont toute la CI est verte, à jour avec main.
+#
+# Ce workflow tourne avec le code de main, jamais celui de la PR.
+name: Fusion Dependabot
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  fusionner:
+    name: Fusionner si tout est vert
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write # relancer la CI : ce que fait GITHUB_TOKEN ne la déclenche pas
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCHE: ${{ github.event.workflow_run.head_branch }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - run: |
+          pr=$(gh api -X GET "repos/$GH_REPO/pulls" -f state=open -f base=main -f head="${GH_REPO%%/*}:$BRANCHE" \
+            --jq '.[] | select(.user.login == "dependabot[bot]") | "\(.number) \(.head.sha)"')
+          if [ -z "$pr" ]; then echo "Pas de PR de Dependabot ouverte sur $BRANCHE."; exit 0; fi
+          numero=${pr% *}
+          if [ "${pr#* }" != "$COMMIT" ]; then echo "PR $numero modifiée depuis : sa propre CI décidera."; exit 0; fi
+
+          # Verte sur un main dépassé ne prouve rien : la remettre à jour, et la réessayer.
+          retard=$(gh api "repos/$GH_REPO/compare/main...$COMMIT" --jq .behind_by)
+          if [ "$retard" -gt 0 ]; then
+            gh pr update-branch "$numero"
+            gh workflow run ci.yml --ref "$BRANCHE"
+            echo "PR $numero remise à jour ($retard commit(s) de retard), CI relancée."
+            exit 0
+          fi
+
+          gh pr merge "$numero" --squash --delete-branch --match-head-commit "$COMMIT"
+          # Vérifie main et publie edge.
+          gh workflow run ci.yml --ref main
