@@ -53,6 +53,8 @@ pub(crate) async fn boucle(rt: Runtime, machine: Arc<Machine>) {
 
 /// Le temps ne passe pas tout seul dans la file : une machine qui ne vient jamais n'y changerait rien.
 fn avancer(e: &mut EtatMachine) {
+    // Relevé sur une ECAM réelle : en veille, elle rend ses propriétés mais ignore les trames.
+    let veille = e.monitor.as_ref().is_some_and(|m| m.monitor.state_byte == 0x04);
     for evenement in e.file.tic(millis()) {
         let resume = match evenement {
             Evenement::Muette { id, libelle, restantes } => {
@@ -67,7 +69,10 @@ fn avancer(e: &mut EtatMachine) {
             Evenement::Repris { id, pas } => format!("{id} · « {pas} » sans réponse, remis en fin de tâche"),
             Evenement::Perdu { id, pas } => format!("{id} · « {pas} » sans réponse après reprise : abandonné"),
             Evenement::Finie { id, libelle, motif: None, .. } => format!("{id} « {libelle} » terminée"),
-            Evenement::Finie { id, libelle, motif: Some(motif), .. } => format!("{id} « {libelle} » : {motif}"),
+            Evenement::Finie { id, libelle, motif: Some(motif), .. } => {
+                let indice = if veille && motif.contains("sans réponse") { " (machine en veille ?)" } else { "" };
+                format!("{id} « {libelle} » : {motif}{indice}")
+            }
         };
         e.noter(Sens::Systeme, "tâche", resume);
     }

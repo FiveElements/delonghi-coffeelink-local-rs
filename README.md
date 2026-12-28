@@ -58,6 +58,18 @@ ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à
 
 `node scripts/verif-base.mjs <version Node.js> [base]` vérifie qu'un aller-retour ne perd rien.
 
+## Intégration continue et releases
+
+- **CI** (`.github/workflows/ci.yml`) : format, clippy et tests Rust, contrôles et build de l'interface, puis
+  image Docker démarrée et interrogée (`scripts/essai-image.sh`). Depuis `main`, l'image essayée est publiée
+  sous `ghcr.io/fiveelements/delonghi-coffeelink-local-rs:edge`.
+- **Release** (`release.yml`) : mettre `version` à jour dans `Cargo.toml`, puis
+  `git tag -a v0.2.0 -m "…" && git push origin v0.2.0`. L'image amd64 + arm64 est publiée sous
+  `0.2.0`, `0.2` et `latest`, avec une release GitHub. Une étiquette qui ne porte pas la version de
+  `Cargo.toml` est refusée.
+
+Le dépôt étant privé, tirer l'image demande `docker login ghcr.io` avec un jeton `read:packages`.
+
 ## Architecture
 
 | Composant | Rôle |
