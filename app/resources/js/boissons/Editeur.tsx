@@ -73,9 +73,11 @@ interface Props {
     profil: string;
     blocage: string | null;
     onFermer: () => void;
-    onPreparer: (reglages: Reglage[]) => void;
+    onPreparer?: (reglages: Reglage[]) => void;
     /** Rejette avec la raison si la recette est refusée. */
-    onEnregistrer: (nom: string, reglages: Reglage[]) => Promise<void>;
+    onEnregistrer?: (nom: string, reglages: Reglage[]) => Promise<void>;
+    /** Garde ces réglages dans la machine, pour ce profil. */
+    onEcrire?: (reglages: Reglage[]) => void;
     /** L'arrêt, quand une préparation est en cours : ce dialogue recouvre celui de la page. */
     onArreter: (() => void) | null;
 }
@@ -90,6 +92,7 @@ export function Editeur({
     onFermer,
     onPreparer,
     onEnregistrer,
+    onEcrire,
     onArreter,
 }: Props) {
     const toutes = bornes(boisson);
@@ -135,7 +138,7 @@ export function Editeur({
         setEnvoi(true);
         setEchec(null);
         try {
-            await onEnregistrer(nom.trim(), reglages);
+            await onEnregistrer?.(nom.trim(), reglages);
         } catch (e) {
             setEchec((e as Error).message);
         } finally {
@@ -190,7 +193,7 @@ export function Editeur({
                                     <VStack gap={5}>{avances.map(curseur)}</VStack>
                                 </Collapsible>
                             )}
-                            {toutes.length > 0 && (
+                            {onEnregistrer && toutes.length > 0 && (
                                 <TextInput
                                     label="Nom de la recette"
                                     description="Pour garder ces réglages sur ce serveur. La machine n'est pas modifiée."
@@ -206,19 +209,32 @@ export function Editeur({
                 footer={
                     <LayoutFooter>
                         <HStack gap={2} hAlign="end" wrap="wrap">
-                            <Button
-                                label={nomRecette === undefined ? 'Enregistrer la recette' : 'Enregistrer'}
-                                isLoading={envoi}
-                                isDisabled={!nom.trim() || !toutes.length || vide}
-                                onClick={() => void enregistrer()}
-                            />
-                            <Button
-                                label="Préparer"
-                                variant="primary"
-                                isDisabled={blocage !== null || !toutes.length || vide}
-                                tooltip={blocage ?? undefined}
-                                onClick={() => onPreparer(reglages)}
-                            />
+                            {onEnregistrer && (
+                                <Button
+                                    label={nomRecette === undefined ? 'Enregistrer la recette' : 'Enregistrer'}
+                                    isLoading={envoi}
+                                    isDisabled={!nom.trim() || !toutes.length || vide}
+                                    onClick={() => void enregistrer()}
+                                />
+                            )}
+                            {onEcrire && (
+                                <Button
+                                    label="Écrire dans la machine"
+                                    variant="primary"
+                                    isDisabled={blocage !== null || !toutes.length || vide}
+                                    tooltip={blocage ?? undefined}
+                                    onClick={() => onEcrire(reglages)}
+                                />
+                            )}
+                            {onPreparer && (
+                                <Button
+                                    label="Préparer"
+                                    variant="primary"
+                                    isDisabled={blocage !== null || !toutes.length || vide}
+                                    tooltip={blocage ?? undefined}
+                                    onClick={() => onPreparer(reglages)}
+                                />
+                            )}
                         </HStack>
                     </LayoutFooter>
                 }
