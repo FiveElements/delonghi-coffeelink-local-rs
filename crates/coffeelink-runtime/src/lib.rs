@@ -17,6 +17,7 @@ mod etat;
 mod grains;
 mod machine;
 mod parc;
+mod reglages;
 mod statistiques;
 mod systeme;
 
@@ -26,7 +27,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub use boissons::Envoi;
-use coffeelink_core::ecam;
+pub use coffeelink_core::ecam;
 pub use coffeelink_core::ecam::Generation;
 pub use coffeelink_core::grains as protocole_grains;
 pub use coffeelink_core::photo;

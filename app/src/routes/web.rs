@@ -1,11 +1,13 @@
 use laravel::prelude::*;
 
-use crate::http::handlers::{boissons, etat, grains, jetons, machines, statistiques, systeme};
+use crate::http::handlers::{boissons, etat, grains, jetons, machines, profils, reglages, statistiques, systeme};
 
 pub fn routes(route: &mut Router) {
     route.get("/", etat::page);
     route.get("/boissons", boissons::page);
     route.get("/grains", grains::page);
+    route.get("/profils", profils::page);
+    route.get("/reglages", reglages::page);
     route.get("/statistiques", statistiques::page);
     route.get("/systeme", systeme::page);
     route.get("/mcp-tokens", jetons::page);

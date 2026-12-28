@@ -18,7 +18,9 @@ pub mod jetons;
 pub mod liaison;
 pub mod machines;
 pub mod mcp;
+pub mod profils;
 pub mod recettes;
+pub mod reglages;
 pub mod statistiques;
 pub mod systeme;
 

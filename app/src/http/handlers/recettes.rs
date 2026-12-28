@@ -104,7 +104,9 @@ pub async fn destroy(
 }
 
 async fn toutes(runtime: &Runtime, base: Inject<Base>, machine: Option<&str>, lu: &Lu) -> laravel::Result<Response> {
-    Ok(Json(lu.vue_recettes(&lister(runtime, base, machine).await?)).into_response())
+    let mut vue = lu.vue_recettes(&lister(runtime, base, machine).await?);
+    crate::profils::ajouter_transferts(lu, &mut vue);
+    Ok(Json(vue).into_response())
 }
 
 /// Les recettes d'une machine déjà reconnue ; aucune si elle ne l'est pas.

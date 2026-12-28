@@ -287,6 +287,17 @@ impl<'a> DonneesMachine<'a> {
         })
     }
 
+    /// Range des réglages, par adresse, sans toucher aux autres. `source` dit d'où vient la valeur.
+    pub fn noter_reglages(&self, releve: &[(u32, u32)], source: &str, at: i64) -> Result<()> {
+        self.base.ecrire(|c| {
+            let mut connus: Objet = self.lire_meta(c, "reglages")?.unwrap_or_default();
+            for (adresse, valeur) in releve {
+                connus.insert(adresse.to_string(), json!({ "value": valeur, "at": at, "source": source }));
+            }
+            self.ecrire_meta(c, "reglages", &Value::Object(connus), at)
+        })
+    }
+
     // --- données de l'utilisateur ---------------------------------------------------------------
 
     pub fn enregistrer_recette(&self, r: &Recette) -> Result<()> {

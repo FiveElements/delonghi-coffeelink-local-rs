@@ -101,9 +101,22 @@ pub fn commande(valeur: &str) -> Option<u8> {
     crate::decoder_base64(valeur).ok()?.get(2).copied()
 }
 
+/// Tous les octets d'une réponse, sans rien interpréter. `None` si ce n'est pas du base64.
+pub fn brut(valeur: &str) -> Option<String> {
+    crate::decoder_base64(valeur).ok().map(|octets| hexa(&octets))
+}
+
 /// Demande du monitor (`0x75`). La machine y répond par sa propriété d'état, pas par `data_response`.
 pub fn demande_monitor() -> [u8; 6] {
-    sceller([0x0d, 0x05, MONITOR, 0x0f, 0, 0])
+    demande_mode(MONITOR)
+}
+
+/// Les trois formes de la demande d'état : seule la troisième sert, les deux autres sont pour le diagnostic.
+pub const MODES_MONITOR: [u8; 3] = [0x60, 0x70, MONITOR];
+
+/// Une demande d'état sous l'une de ces formes. Sans effet de bord connu.
+pub fn demande_mode(commande: u8) -> [u8; 6] {
+    sceller([0x0d, 0x05, commande, 0x0f, 0, 0])
 }
 
 /// Valeur d'un datapoint : la trame suivie de l'instant en secondes sur quatre octets, en base64.

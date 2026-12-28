@@ -8,6 +8,8 @@ use coffeelink_runtime::{Contenu, Donnee};
 use coffeelink_store::{Base, Objet, Profil, Propriete, Result};
 use serde_json::{Value, json};
 
+use crate::reglages::{SOURCE_PROPRIETE, SOURCE_TRAME};
+
 /// Enregistre dans son propre fil, l'un après l'autre : SQLite n'a qu'un écrivain, et Diesel bloque.
 ///
 /// Le fil s'arrête avec le runtime, une fois le canal vidé.
@@ -51,6 +53,15 @@ fn ranger(base: &Base, donnee: &Donnee) -> Result<()> {
             genre: Some("beanSync".into()),
             data: objet(serde_json::to_value(synchro)?)?,
         }),
+        Contenu::Reglages { propriete, releve, hex } => {
+            if let Some(nom) = propriete {
+                let entrees: Vec<_> = releve.iter().map(|(a, v)| json!({ "addr": a, "value": v })).collect();
+                let (genre, data) = (Some("settings".into()), objet(json!({ "entries": entrees, "hex": hex }))?);
+                machine.enregistrer_propriete(&Propriete { nom: nom.clone(), at, genre, data })?;
+            }
+            let source = if propriete.is_some() { SOURCE_PROPRIETE } else { SOURCE_TRAME };
+            machine.noter_reglages(releve, source, at)
+        }
         Contenu::Propriete { nom, lue } => {
             let (genre, data) = (Some(lue.genre.to_owned()), lue.data.clone());
             machine.enregistrer_propriete(&Propriete { nom: nom.clone(), at, genre, data })?;

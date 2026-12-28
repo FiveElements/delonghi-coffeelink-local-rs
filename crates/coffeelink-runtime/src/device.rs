@@ -408,7 +408,14 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
         e.file.reponse_recue(ecam::MONITOR, millis());
         return;
     }
-    if crate::grains::recevoir(machine, e, nom, valeur) || crate::statistiques::recevoir(machine, e, nom, valeur) {
+    if nom == "data_response" {
+        let octets = ecam::octets_bruts(valeur);
+        e.derniere_reponse = octets.map(|octets| ReponseBrute { at: millis(), hex: ecam::hexa(&octets) });
+    }
+    if crate::grains::recevoir(machine, e, nom, valeur)
+        || crate::reglages::recevoir(machine, e, nom, valeur)
+        || crate::statistiques::recevoir(machine, e, nom, valeur)
+    {
         return;
     }
     if nom != "data_response" {
@@ -428,8 +435,6 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
     if let Some(commande) = commande {
         e.file.reponse_recue(commande, millis());
     }
-    e.derniere_reponse =
-        ecam::octets_bruts(valeur).map(|octets| ReponseBrute { at: millis(), hex: ecam::hexa(&octets) });
     if commande == Some(sommes::COMMANDE) {
         crate::statistiques::recevoir_sommes(machine, e, valeur);
         return;

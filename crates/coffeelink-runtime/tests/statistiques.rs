@@ -181,11 +181,11 @@ async fn une_propriete_inconnue_est_gardee_telle_quelle() {
     let (rt, donnees) = lancer(1);
     let mut machine = Simulee::connecter(rt.demarrer().await.unwrap()).await;
     machine.pousser("d999_texte", "bonjour !").await;
-    machine.pousser("d998_trame", "0AWVDwAA/////w==").await;
+    machine.pousser("d998_trame", "0AWZDwAA/////w==").await;
     machine.pousser("d997_vide", "").await;
     let attendues = [
         ("d999_texte".to_owned(), "unknown", json!({ "cmd": null, "valeur": "bonjour !" })),
-        ("d998_trame".to_owned(), "unknown", json!({ "cmd": 0x95, "hex": "d0 05 95 0f 00 00" })),
+        ("d998_trame".to_owned(), "unknown", json!({ "cmd": 0x99, "hex": "d0 05 99 0f 00 00" })),
     ];
     assert_eq!(proprietes(&donnees), attendues);
 }
