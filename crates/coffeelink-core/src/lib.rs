@@ -1,8 +1,11 @@
 //! Protocole des machines De'Longhi ECAM en mode LAN Ayla.
 
+pub mod boisson;
+pub mod catalogue;
 pub mod ecam;
 pub mod monitor;
 pub mod parametres;
+pub mod recettes;
 pub mod session;
 pub mod taches;
 

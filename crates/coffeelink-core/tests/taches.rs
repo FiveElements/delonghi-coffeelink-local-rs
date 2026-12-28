@@ -161,6 +161,29 @@ fn un_arret_passe_file_pleine_et_coupe_une_preparation() {
 }
 
 #[test]
+fn un_arret_annule_les_preparations_qui_ne_sont_pas_parties() {
+    let cafe = |nom| commande(nom, Rang::Commande).qui_prepare(1);
+    let mut file = File::default();
+    file.enfiler(cafe("Servi"), 0).unwrap();
+    assert!(matches!(file.a_servir(0), AServir::Pas { tache: "Servi", .. }));
+    file.enfiler(cafe("En attente"), 0).unwrap();
+    file.enfiler(commande("Allumer", Rang::Commande), 0).unwrap();
+    file.enfiler(commande("Arrêt", Rang::Urgent), 1_000).unwrap();
+    let vue = file.vue();
+    let restantes: Vec<_> = vue.encours.iter().chain(&vue.attente).map(|t| t.label.as_str()).collect();
+    assert_eq!(restantes, ["Arrêt", "Servi", "Allumer"]);
+    assert_eq!((vue.finies[0].label.as_str(), vue.finies[0].etat), ("En attente", Etat::Annulee));
+
+    // Déjà en tête, mais la machine n'est pas encore venue la chercher.
+    let mut file = File::default();
+    file.enfiler(cafe("En tête"), 0).unwrap();
+    file.tic(10);
+    file.enfiler(commande("Arrêt", Rang::Urgent), 20).unwrap();
+    assert!(matches!(file.a_servir(30), AServir::Pas { tache: "Arrêt", .. }));
+    assert_eq!(file.vue().total, 1);
+}
+
+#[test]
 fn une_commande_servie_n_est_jamais_renvoyee() {
     let mut file = File::default();
     file.enfiler(commande("Café", Rang::Commande), 0).unwrap();

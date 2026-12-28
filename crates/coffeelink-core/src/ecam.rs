@@ -1,7 +1,7 @@
 //! Trames ECAM : CRC, contrôle d'intégrité et assemblage.
 //!
-//! **Lecture seule.** Les seuls constructeurs sont la demande du monitor (`0x75`) et celle des
-//! paramètres (`0xA2`), sans effet de bord. Aucune trame qui agit sur l'appareil n'existe encore.
+//! Le seul constructeur d'ici est la demande du monitor (`0x75`), sans effet de bord. Les trames qui
+//! agissent sur l'appareil sont dans [`crate::boisson`].
 
 use std::fmt::Write as _;
 

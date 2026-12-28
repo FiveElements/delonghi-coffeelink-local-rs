@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
 use coffeelink_core::taches::{AServir, Attente};
-use coffeelink_core::{ecam, monitor, parametres};
+use coffeelink_core::{ecam, monitor, parametres, recettes};
 use http_body_util::{BodyExt as _, Full, Limited};
 use hyper::body::{Body as _, Bytes, Incoming};
 use hyper::header::{CONNECTION, CONTENT_TYPE, HeaderValue};
@@ -391,7 +391,14 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
     if nom != "data_response" {
         e.file.propriete_recue(nom, millis());
         // Le nom seul : une valeur peut porter un numéro de série ou un nom saisi par l'utilisateur.
-        e.noter(Sens::Entrant, "propriété", format!("{nom} (non décodée par ce prototype)"));
+        match recettes::decoder(nom, valeur) {
+            Ok(Some(lue)) => {
+                e.noter(Sens::Entrant, "propriété", format!("{nom} lue"));
+                machine.deposer(Contenu::Propriete { nom: nom.into(), lue });
+            }
+            Ok(None) => e.noter(Sens::Entrant, "propriété", format!("{nom} (non décodée par ce prototype)")),
+            Err(erreur) => e.noter(Sens::Entrant, "propriété", format!("{nom} refusée ({erreur})")),
+        }
         return;
     }
     let commande = ecam::commande(valeur);

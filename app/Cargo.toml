@@ -12,6 +12,7 @@ name = "app"
 
 # Version exacte : le framework est en bêta et casse son API à chaque version mineure.
 [dependencies]
+coffeelink-core.workspace = true
 coffeelink-runtime.workspace = true
 coffeelink-store.workspace = true
 laravel-rust = "=0.7.0"

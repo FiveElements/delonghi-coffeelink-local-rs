@@ -4,7 +4,8 @@ use std::ops::Deref;
 use std::sync::mpsc::Receiver;
 
 use coffeelink_runtime::{Contenu, Donnee};
-use coffeelink_store::{Base, Result};
+use coffeelink_store::{Base, Objet, Propriete, Result};
+use serde_json::{Value, json};
 
 /// Enregistre dans son propre fil, l'un après l'autre : SQLite n'a qu'un écrivain, et Diesel bloque.
 ///
@@ -31,7 +32,20 @@ fn ranger(base: &Base, donnee: &Donnee) -> Result<()> {
             machine.enregistrer_statistiques(&releve, at)
         }
         Contenu::Dsn(dsn) => machine.definir_dsn(dsn, at),
+        Contenu::Propriete { nom, lue } => {
+            let (genre, data) = (Some(lue.genre.to_owned()), lue.data.clone());
+            machine.enregistrer_propriete(&Propriete { nom: nom.clone(), at, genre, data })?;
+            match lue.data.get("modelKey") {
+                Some(cle) => machine.definir_meta("model", &modele(cle, &lue.data, at), at),
+                None => Ok(()),
+            }
+        }
     }
+}
+
+/// Le modèle, tel que la version Node.js le mémorise.
+fn modele(cle: &Value, data: &Objet, at: i64) -> Value {
+    json!({ "key": cle, "serial": data.get("serial"), "machineName": data.get("machineName"), "at": at })
 }
 
 #[cfg(test)]

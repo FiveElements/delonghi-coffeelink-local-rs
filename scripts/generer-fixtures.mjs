@@ -123,6 +123,84 @@ ecrire("parametres.json", {
   ].map((octets) => { const valeur = Buffer.from(octets).toString("base64"); return { valeur, attendu: decodeParameters(valeur).entries.map((e) => [e.id, e.value]) }; }),
 });
 
+// Les boissons : catalogues, trames qui agissent et propriétés lues.
+{
+  const B = await importer("beverages.ts"), P = await importer("profiles.ts"), I = await importer("ingredients.ts");
+  const { encodeDispense, actionPreparer, MODE } = await importer("trame-boisson.ts");
+  const { encodeRecipeBounds } = await importer("trame-bornes.ts");
+  const { identify } = await importer("machine-models.ts");
+  const hex = (o) => Buffer.from(o).toString("hex");
+  const essai = (f) => { try { return f(); } catch { return null; } };
+
+  const boissons = {}, modeles = {};
+  for (const cle of [...B.MODEL_KEYS, "00000", ""]) {
+    const c = B.catalogFor(cle);
+    modeles[cle] = { cle: c.key, repli: c.fallback, profils: c.model.nProfiles, ids: c.beverages.map((b) => b.id).join(" "), ingredients: c.beverages.map((b) => b.ingredients.join(",")).join(" ") };
+    for (const b of c.beverages) boissons[b.id] = [b.label, b.slug, b.category, b.unaddressable, b.bounds, ...[1, 2, 5].map((p) => c.profileProp(b, p))];
+  }
+  const parametres = Array.from({ length: 41 }, (_, id) => { const i = B.paramInfo(id); return [i.name, i.label, i.unit, i.kind]; });
+
+  // Refus compris : attendu nul quand l'encodeur d'origine lève.
+  const recettes = [
+    [], [{ id: 1, value: 40 }], [{ id: 1, value: 0 }, { id: 2, value: 255 }], [{ id: 1, value: 65535 }, { id: 9, value: 256 }, { id: 15, value: 1 }],
+    [{ id: 12, value: 1 }, { id: 9, value: 120 }], [{ id: 12, value: 0 }, { id: 9, value: 120 }], [{ id: 2, value: 256 }], [{ id: 27, value: 3 }, { id: 1, value: 80 }, { id: 2, value: 3 }, { id: 24, value: 1 }, { id: 25, value: 1 }],
+  ];
+  const preparations = [];
+  for (const [boisson, profil] of [[1, 1], [10, 2], [10, 3], [235, 5], [255, 63], [1, 64]])
+    for (const reglages of recettes)
+      preparations.push({ boisson, profil, reglages, trame: essai(() => hex(encodeDispense(boisson, profil, MODE.START, actionPreparer(reglages), reglages).bytes)) });
+  const arrets = [[1, 1], [26, 5], [235, 2], [1, 64]].map(([boisson, profil]) => ({ boisson, profil, trame: essai(() => hex(encodeDispense(boisson, profil, MODE.STOPV2, 2, []).bytes)) }));
+  // Ces trois-là ne vivent que dans le serveur, qui ne s'importe pas : on évalue ses propres lignes.
+  const serveur = readFileSync(join(source, "server.ts"), "utf8");
+  const duServeur = (nom) => new Function("seal", "return " + serveur.match(new RegExp("^const " + nom + " = (.*);$", "m"))[1])((o) => sceller([...o]));
+
+  // Captures publiées par le dépôt d'origine, puis trames fabriquées ; les noms sont fictifs.
+  const captures = readFileSync(join(source, "scripts/verif-transfert.ts"), "utf8").match(/const TRAMES[^{]*\{([\s\S]*?)\n\};/)[1];
+  const profilLu = readFileSync(join(source, "scripts/verif-surfaces.ts"), "utf8").match(/\bd0(?: [0-9a-f]{2}){8,}/)[0].replaceAll(" ", "");
+  const reelles = new Set([...[...captures.matchAll(/"([A-Za-z0-9+/=]{12,})"/g)].map((m) => hex(Buffer.from(m[1], "base64"))), profilLu]);
+  if (reelles.size < 6) throw new Error("captures de recettes introuvables");
+  const trame = (cmd, ...o) => { const t = [0xd0, 0, cmd, 0xf0, ...o, 0, 0]; t[1] = t.length - 1; return sceller(t); };
+  const nom = (n, icone) => { const b = Buffer.alloc(21); for (let i = 0; i < n.length; i++) b.writeUInt16BE(n.charCodeAt(i), i * 2); b[20] = icone; return [...b]; };
+  const serie = (s) => trame(0xa1, 0, 205, ...Buffer.from(s, "latin1"));
+  const proprietes = [
+    ...[...reelles].map((t) => ["p", [...Buffer.from(t, "hex")]]),
+    ["horodatée", [...encodeRecipeBounds(1, [{ id: 1, min: 20, def: 40, max: 180 }, { id: 2, min: 0, def: 3, max: 5 }]).bytes, 1, 2, 3, 4]],
+    ["désalignée", trame(0xb0, 1, 1, 0, 20, 0, 40, 0, 180, 2, 0)],
+    ["valeurs", trame(0xa6, 3, 10, 1, 0, 40, 9, 1, 0x2c, 12, 1, 25, 1)],
+    ["valeurs désalignées", trame(0xa6, 1, 1, 1, 0)],
+    ["d034_profiles_1_3", trame(0xa4, 1, 3, ...nom("Alix", 3), ...nom("", 0), ...nom("Āé 10 car.", 19))],
+    ["d035_profiles_4_5", trame(0xa4, 4, 5, ...nom("Profil 4", 1), ...nom("  ", 2))],
+    ["moins de noms qu'annoncé", trame(0xaa, 1, 3, ...nom("Matin", 7))],
+    ["plus de noms qu'annoncé", trame(0xaa, 4, 4, ...nom("Midi", 7), ...nom("Soir", 8))],
+    ["noms à l'envers", trame(0xaa, 3, 1, ...nom("Midi", 7))],
+    ["d261_1_rec_priority", trame(0xa8, 1, 7, 1, 200, 230)],
+    ["d270_serialnumber", serie("X17055ABCDEFGHIJK96 ")],
+    ["d270_serialnumber", serie("X1705")],
+    ["d270_serialnumber", serie("X170A5ABCDEFGHIJK96")],
+    ["d270_serialnumber", [0xd0, 1, 2]],
+  ];
+  for (const abimee of [[...encodeRecipeBounds(1, [{ id: 1, min: 20, def: 40, max: 180 }]).bytes], trame(0xa6, 1, 1, 1, 0, 40), trame(0xa4, 1, 1, ...nom("Alix", 3)), trame(0xa8, 1, 7, 1, 200)]) {
+    proprietes.push(["tronquée", abimee.slice(0, -3)]);
+    proprietes.push(["corrompue", abimee.map((o, i) => (i === 6 ? o ^ 1 : o))]);
+  }
+  const decoder = (n, b64) => {
+    if (n === "d270_serialnumber") { const r = identify(b64); return r.ok ? { kind: "serialNumber", serial: r.serial, machineName: r.machineName, modelKey: r.modelKey, hex: r.hex } : null; }
+    const cmd = Buffer.from(b64, "base64")[2];
+    if (cmd === 0xa4 || cmd === 0xaa) { const r = P.decodeNames(b64); return { kind: cmd === 0xa4 ? "profileNames" : "customNames", first: r.first, last: r.last, stride: r.stride, offset: r.offset, exact: r.exact, entries: r.entries, hex: r.hex }; }
+    if (cmd === 0xa8) { const r = P.decodePriorities(b64); return { kind: "priority", profileId: r.profileId, beverageIds: r.beverageIds, hex: r.hex }; }
+    const r = B.decodeRecipeProperty(b64);
+    return { kind: r.kind, beverageId: r.beverageId, profileId: r.kind === "values" ? r.profileId : null, exact: r.exact, params: r.params, hex: r.hex };
+  };
+  const composables = [...reelles].map((t) => Buffer.from(t, "hex")).filter((t) => t[2] === 0xb0).map((t) => { const v = t.toString("base64"); return { valeur: v, attendu: I.composable(B.decodeRecipeBounds(v).params) }; });
+  ecrire("boissons.json", {
+    modeles, boissons, parametres, preparations, arrets, composables,
+    allumer: hex(duServeur("frameTurnOn")()), eteindre: hex(duServeur("frameTurnOff")()),
+    profils: [1, 5, 255].map((p) => [p, hex(duServeur("frameSendProfile")(p))]),
+    familles: P.ALL_PROFILE_PROPS.map((p) => [p.prop, p.kind, p.profileId ?? null]),
+    proprietes: proprietes.map(([n, octets]) => { const valeur = Buffer.from(octets).toString("base64"); return { nom: n, valeur, attendu: essai(() => decoder(n, valeur)) }; }),
+  });
+}
+
 // Le schéma d'une base neuve, tel que SQLite le conserve. Le module crée sa base à son chargement.
 const jetable = mkdtempSync(join(tmpdir(), "schema-"));
 process.env.DATA_DIR = jetable;

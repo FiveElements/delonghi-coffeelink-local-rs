@@ -117,6 +117,7 @@ pub struct Tache {
     motif: Option<String>,
     repetitions: u32,
     coupee_par: Option<String>,
+    preparation: Option<u8>,
 }
 
 impl Tache {
@@ -138,7 +139,14 @@ impl Tache {
             motif: None,
             repetitions: 1,
             coupee_par: None,
+            preparation: None,
         }
+    }
+
+    /// Fait couler cette boisson : un arrêt l'annule si elle n'est pas encore partie.
+    pub fn qui_prepare(mut self, boisson: u8) -> Self {
+        self.preparation = Some(boisson);
+        self
     }
 
     pub fn avec_cle(mut self, cle: impl Into<String>) -> Self {
@@ -167,6 +175,10 @@ impl Tache {
         self.pas_courant().is_some_and(Pas::attend_une_reponse)
     }
 
+    fn est_partie(&self) -> bool {
+        self.pas.iter().any(|p| p.etat != EtatPas::Attente)
+    }
+
     fn franchir(&mut self) {
         self.pas[self.courant].etat = EtatPas::Fait;
         self.faits += 1;
@@ -190,6 +202,7 @@ impl Tache {
             cree_a: self.creee,
             demarre_a: self.demarree,
             fini_a: self.finie,
+            preparation: self.preparation,
         }
     }
 }
@@ -213,6 +226,9 @@ pub struct VueTache {
     pub cree_a: u64,
     pub demarre_a: Option<u64>,
     pub fini_a: Option<u64>,
+    /// La boisson que cette tâche fait couler.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preparation: Option<u8>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -322,6 +338,12 @@ impl File {
         }
         if tache.rang != Rang::Urgent && self.liste.len() >= FILE_MAX {
             return Err(FilePleine);
+        }
+        if tache.rang == Rang::Urgent {
+            // Une boisson demandée juste avant coulerait sinon juste après l'arrêt.
+            while let Some(i) = self.liste.iter().position(|t| t.preparation.is_some() && !t.est_partie()) {
+                self.finir(i, Etat::Annulee, Some(format!("annulée par « {} »", tache.libelle)), maintenant);
+            }
         }
         self.sequence += 1;
         tache.numero = self.sequence;

@@ -1,0 +1,155 @@
+//! Ce qui agit sur la machine : préparer, arrêter, allumer, éteindre, choisir un profil.
+//!
+//! Toute demande est contrôlée avant qu'une trame n'existe ; le runtime refuse ensuite tout ce qui
+//! n'est pas autorisé.
+
+use coffeelink_core::boisson::Reglage;
+use coffeelink_core::ecam::hexa;
+use coffeelink_core::recettes::ordres;
+use coffeelink_runtime::{Envoi, Refus, Runtime};
+use coffeelink_store::Base;
+use laravel::http::{IntoResponse, StatusCode};
+use laravel::prelude::*;
+use laravel::task;
+use serde_json::json;
+
+use super::boissons::rendre;
+use super::{Cible, charger, erreur, maintenant, refuser};
+
+#[laravel::input]
+pub(super) struct Parametre {
+    id: u8,
+    value: u16,
+}
+
+pub(super) fn reglages(parametres: &[Parametre]) -> Vec<Reglage> {
+    parametres.iter().map(|p| Reglage { id: p.id, value: p.value }).collect()
+}
+
+#[laravel::input]
+#[serde(rename_all = "camelCase")]
+struct Demande {
+    action: String,
+    beverage_id: Option<u8>,
+    profile_id: Option<u8>,
+    recipe_id: Option<String>,
+    params: Option<Vec<Parametre>>,
+    task_id: Option<String>,
+}
+
+pub async fn store(
+    runtime: Inject<Runtime>,
+    base: Inject<Base>,
+    Query(cible): Query<Cible>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let demande: Demande = request.json()?;
+    let machine = cible.machine.as_deref();
+    match demande.action.as_str() {
+        // Avant tout le reste, et sans attendre la base : la machine coule peut-être.
+        "stop" => {
+            let (boisson, profil) = (demande.beverage_id.unwrap_or(1), demande.profile_id.unwrap_or(1));
+            Ok(repondre("Arrêt", runtime.arreter(machine, boisson, profil)))
+        }
+        "on" => Ok(repondre("Allumer", runtime.alimenter(machine, true))),
+        "off" => Ok(repondre("Éteindre", runtime.alimenter(machine, false))),
+        "clear" => Ok(match runtime.annuler(machine, demande.task_id.as_deref()) {
+            Ok(annulees) => Json(json!({ "cleared": annulees })).into_response(),
+            Err(refus) => refuser(&refus),
+        }),
+        "dispense" => preparer(&runtime, base, machine, demande).await,
+        "selectProfile" => choisir_profil(&runtime, base, machine, demande.profile_id).await,
+        _ => Ok(erreur(StatusCode::BAD_REQUEST, "action inconnue")),
+    }
+}
+
+async fn preparer(
+    runtime: &Runtime,
+    base: Inject<Base>,
+    machine: Option<&str>,
+    demande: Demande,
+) -> laravel::Result<Response> {
+    let lu = match charger(runtime, base.clone(), machine).await? {
+        Ok(lu) => lu,
+        Err(refus) => return Ok(refus),
+    };
+    let (boisson, profil, reglages) = if let Some(recette) = demande.recipe_id {
+        let recettes = super::recettes::lister(runtime, base.clone(), machine).await?;
+        let Some(recette) = recettes.into_iter().find(|r| r.id == recette) else {
+            return Ok(erreur(StatusCode::NOT_FOUND, "recette inconnue"));
+        };
+        match super::recettes::contenu(&recette) {
+            Some(contenu) => contenu,
+            None => return Ok(erreur(StatusCode::BAD_REQUEST, "recette illisible : la modifier avant de la préparer")),
+        }
+    } else {
+        // Aucune valeur par défaut : une boisson oubliée ne doit pas devenir un espresso.
+        let (Some(boisson), Some(profil)) = (demande.beverage_id, demande.profile_id) else {
+            return Ok(erreur(StatusCode::BAD_REQUEST, "beverageId et profileId, ou recipeId, sont attendus"));
+        };
+        (boisson, profil, reglages(&demande.params.unwrap_or_default()))
+    };
+    let Some(boisson) = lu.catalogue.boisson(boisson) else {
+        let message = format!("boisson {boisson} inconnue sur {}", lu.catalogue.modele.r#type);
+        return Ok(erreur(StatusCode::BAD_REQUEST, &message));
+    };
+    if let Err(refus) = lu.verifier(boisson, profil, &reglages) {
+        return Ok(erreur(StatusCode::BAD_REQUEST, &refus.to_string()));
+    }
+    let nom = lu.nom(boisson);
+    let envoi = runtime.preparer(machine, &nom, boisson.id, profil, &reglages);
+    if envoi.is_ok() {
+        retenir_profil(runtime, base, machine, profil).await?;
+    }
+    Ok(repondre(&format!("Préparer {nom}"), envoi))
+}
+
+async fn choisir_profil(
+    runtime: &Runtime,
+    base: Inject<Base>,
+    machine: Option<&str>,
+    profil: Option<u8>,
+) -> laravel::Result<Response> {
+    let lu = match charger(runtime, base.clone(), machine).await? {
+        Ok(lu) => lu,
+        Err(refus) => return Ok(refus),
+    };
+    let Some(profil) = profil.filter(|p| (1..=lu.profils()).contains(p)) else {
+        return Ok(erreur(StatusCode::BAD_REQUEST, &format!("profil invalide (1 à {})", lu.profils())));
+    };
+    let envoi = runtime.choisir_profil(machine, profil);
+    if envoi.is_ok() {
+        retenir_profil(runtime, base, machine, profil).await?;
+        // L'ordre d'affichage montré ensuite doit être celui de ce profil. Une file pleine n'y change rien.
+        let _ =
+            runtime.lire_proprietes(machine, &format!("Ordre d'affichage du profil {profil}"), &ordres(profil)[..1]);
+    }
+    Ok(repondre(&format!("Profil {profil}"), envoi))
+}
+
+/// La machine ne dit pas quel profil est actif : on retient le dernier qu'on lui a imposé.
+async fn retenir_profil(
+    runtime: &Runtime,
+    base: Inject<Base>,
+    machine: Option<&str>,
+    profil: u8,
+) -> laravel::Result<()> {
+    let Ok(id) = runtime.identifiant(machine).map(str::to_owned) else { return Ok(()) };
+    let at = maintenant();
+    let valeur = json!({ "id": profil, "confirmed": true, "at": at });
+    // La commande est déjà partie : ne pas pouvoir le retenir ne doit pas la faire passer pour refusée.
+    if let Err(erreur) =
+        task::spawn_blocking(move || base.machine(id).definir_meta("activeProfile", &valeur, at)).await?
+    {
+        laravel::report(erreur);
+    }
+    Ok(())
+}
+
+fn repondre(programme: &str, envoi: Result<Envoi, Refus>) -> Response {
+    let (trame, demande) = match envoi {
+        Ok(Envoi { trame, enfilee }) => (hexa(&trame), Ok(enfilee)),
+        Err(refus) => (String::new(), Err(refus)),
+    };
+    rendre(demande, json!({ "program": programme, "frameHex": trame }))
+}

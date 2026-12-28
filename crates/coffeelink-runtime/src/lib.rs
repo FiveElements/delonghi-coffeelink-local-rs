@@ -10,6 +10,7 @@
 //! ([`Runtime::ecouter`]), jamais un effet de bord du démarrage.
 
 mod annonce;
+mod boissons;
 mod depot;
 mod device;
 mod etat;
@@ -20,6 +21,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+pub use boissons::Envoi;
 pub use coffeelink_core::ecam::Generation;
 pub use coffeelink_core::taches::Enfilee;
 pub use coffeelink_core::taches::{Attente, DELAI_REPONSE, Genre, Pas, Rang, Tache};

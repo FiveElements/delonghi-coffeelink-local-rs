@@ -1,4 +1,5 @@
 mod app;
+mod boissons;
 pub mod config;
 mod enregistrement;
 pub mod http;
