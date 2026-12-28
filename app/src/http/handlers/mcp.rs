@@ -28,6 +28,7 @@ use tokio::sync::{mpsc, oneshot};
 use self::outils::{OUTILS, Outil, Services};
 use super::{erreur, maintenant};
 use crate::jetons;
+use crate::parc::Parc;
 
 pub const CORPS: usize = 64 * 1024;
 
@@ -35,7 +36,12 @@ const CONSIGNES: &str = "Pilote une vraie machine à café De'Longhi du réseau 
     l'appareil ou écrivent des données : ne les appeler qu'à la demande de l'utilisateur, et ne jamais répéter une \
     préparation dont l'issue est inconnue ; lire d'abord get_status.";
 
-pub async fn servir(runtime: Inject<Runtime>, base: Inject<Base>, requete: RequeteHttp) -> laravel::Result<Response> {
+pub async fn servir(
+    runtime: Inject<Runtime>,
+    base: Inject<Base>,
+    parc: Inject<Parc>,
+    requete: RequeteHttp,
+) -> laravel::Result<Response> {
     let Some(jeton) = porteur(requete.headers()) else {
         return Ok(refuser("jeton d'accès manquant (en-tête Authorization: Bearer <jeton>)"));
     };
@@ -45,7 +51,7 @@ pub async fn servir(runtime: Inject<Runtime>, base: Inject<Base>, requete: Reque
     };
     let Some(portees) = portees else { return Ok(refuser("jeton d'accès invalide ou révoqué")) };
 
-    let serveur = Serveur { portees: portees.into(), appels: executer(Services { runtime, base }) };
+    let serveur = Serveur { portees: portees.into(), appels: executer(Services { runtime, base, parc }) };
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)

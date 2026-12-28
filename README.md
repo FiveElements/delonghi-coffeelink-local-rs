@@ -94,6 +94,12 @@ ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à
 
 Le dépôt étant privé, tirer l'image demande `docker login ghcr.io` avec un jeton `read:packages`.
 
+## Pas encore porté
+
+Présent dans la version Node.js, absent ici : le multiplexeur qui laisse les applications officielles
+passer par ce serveur, l'import des photos de grains depuis le compte, la recherche de mises à jour de
+la machine, et les écritures de noms et de grains sur la génération Striker.
+
 ## Architecture
 
 | Composant | Rôle |

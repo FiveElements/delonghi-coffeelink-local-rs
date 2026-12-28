@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use coffeelink_runtime::Runtime;
+use coffeelink_store::Base;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -126,7 +127,10 @@ async fn un_outil_hors_de_portee_n_existe_pas(app: Application) {
     let (_, jeton) = creer(&app, json!(["boissons:lecture", "statut:lecture"])).await;
     let connus = outils(&app, &jeton).await;
     let noms: Vec<_> = connus.iter().map(|o| o["name"].as_str().unwrap()).collect();
-    assert_eq!(noms, ["get_status", "list_machines", "get_machine", "get_stats", "list_beverages", "get_beverage"]);
+    assert_eq!(
+        noms,
+        ["get_status", "list_machines", "get_machine", "get_system", "get_stats", "list_beverages", "get_beverage"]
+    );
     assert!(connus.iter().all(|o| o["annotations"]["readOnlyHint"] == true));
 
     let preparer = json!({ "name": "start_beverage", "arguments": { "beverageId": 1, "profileId": 1 } });
@@ -198,6 +202,41 @@ async fn le_verrou_vaut_aussi_pour_les_outils(app: Application) {
         assert!(refus.contains("COFFEELINK_COMMANDES"), "{outil} : {refus}");
     }
     assert_eq!(en_file(&app).await, 0);
+}
+
+#[laravel::test(app = commandes_permises)]
+async fn les_outils_ecrivent_dans_la_machine_une_fois_son_modele_connu(app: Application) {
+    app.resolve::<Runtime>().await.demarrer().await.unwrap();
+    let (_, jeton) = creer(&app, json!(["profils:action", "reglages:action"])).await;
+    let ecritures = [
+        ("rename_profile", json!({ "profileId": 2, "name": "Alix", "icon": 3 }), "0d 1c a5 f0 02 02 00 41"),
+        ("set_favorite_profile", json!({ "profileId": 2, "beverageIds": [7, 1] }), "0d 12 ad f0 02 07 01 00"),
+        ("write_settings", json!({ "cle": "autoOff", "value": 3 }), "0d 0b 90 0f 00 3e 00 00 00 03"),
+    ];
+    for (outil, arguments, _) in &ecritures {
+        let refus = appeler(&app, &jeton, outil, arguments.clone()).await.unwrap_err();
+        assert!(refus.contains("modèle"), "{outil} : {refus}");
+    }
+    assert_eq!(en_file(&app).await, 0);
+
+    app.resolve::<Base>().await.machine("m1").definir_meta("model", &json!({ "key": "17055" }), 1).unwrap();
+    for (outil, arguments, octets) in ecritures {
+        let rendu = appeler(&app, &jeton, outil, arguments).await.unwrap_or_else(|r| panic!("{outil} : {r}"));
+        assert!(rendu["frameHex"].as_str().unwrap().starts_with(octets), "{outil} : {rendu}");
+    }
+}
+
+#[laravel::test]
+async fn vider_le_journal_demande_sa_portee(app: Application) {
+    let (_, lecteur) = creer(&app, json!(["journal:lecture"])).await;
+    let vider = json!({ "name": "clear_journal", "arguments": { "source": "machine" } });
+    let refus = demander(&app, &lecteur, "tools/call", vider).await;
+    assert!(refus["error"]["message"].as_str().unwrap().contains("hors de la portée"), "{refus}");
+
+    let (_, jeton) = creer(&app, json!(["journal:action"])).await;
+    appeler(&app, &jeton, "clear_journal", json!({ "source": "autre" })).await.unwrap_err();
+    let rendu = appeler(&app, &jeton, "clear_journal", json!({ "source": "machine" })).await.unwrap();
+    assert_eq!((&rendu["source"], rendu["efface"].as_u64() > Some(0)), (&json!("machine"), true));
 }
 
 #[laravel::test]

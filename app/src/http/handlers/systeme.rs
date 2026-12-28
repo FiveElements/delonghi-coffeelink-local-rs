@@ -253,7 +253,7 @@ pub async fn lire(runtime: Inject<Runtime>, Query(cible): Query<Cible>, request:
 
 #[laravel::query]
 pub struct Depuis {
-    depuis: Option<String>,
+    pub depuis: Option<String>,
 }
 
 /// Le journal de toutes les machines, ou sa suite après la ligne `depuis`.
@@ -275,7 +275,7 @@ pub async fn journal(runtime: Inject<Runtime>, Query(demande): Query<Depuis>) ->
 
 #[laravel::query]
 pub struct Bac {
-    source: Option<String>,
+    pub source: Option<String>,
 }
 
 /// `source` est obligatoire : se tromper de journal effacerait l'instrument.

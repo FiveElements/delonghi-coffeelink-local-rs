@@ -37,7 +37,7 @@ use tokio::sync::watch;
 
 pub use depot::{Contenu, Donnee};
 use etat::{EtatMachine, EtatPort};
-pub use etat::{JOURNAL_MAX, Ligne, MonitorDate, ReponseBrute, RequeteOta, Sens, Vue, VueMachine};
+pub use etat::{Ligne, MonitorDate, ReponseBrute, RequeteOta, Sens, Vue, VueMachine};
 pub use grains::Balayage;
 pub use machine::ConfigMachine;
 use machine::Machine;

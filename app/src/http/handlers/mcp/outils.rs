@@ -6,7 +6,7 @@
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 
-use coffeelink_runtime::{JOURNAL_MAX, Ligne, Runtime, VueMachine};
+use coffeelink_runtime::{Runtime, VueMachine};
 use coffeelink_store::Base;
 use laravel::axum::body::{self, Body};
 use laravel::axum::http;
@@ -19,12 +19,16 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::super::{Cible, boissons, commande, erreur, grains, recettes, refuser, statistiques};
+use super::super::{
+    Cible, boissons, commande, erreur, grains, profils, recettes, refuser, reglages, statistiques, systeme,
+};
+use crate::parc::Parc;
 
 #[derive(Clone)]
 pub struct Services {
     pub runtime: Inject<Runtime>,
     pub base: Inject<Base>,
+    pub parc: Inject<Parc>,
 }
 
 type Retour = Pin<Box<dyn Future<Output = Result<Value, String>> + Send>>;
@@ -128,6 +132,37 @@ arguments!(Machine {
 arguments!(Depuis {
     /// Ne rendre que les lignes qui suivent celle-ci : le `jusqu` d'une lecture précédente.
     depuis: Option<u64>,
+});
+arguments!(Bac {
+    /// Le journal à vider : `machine` ou `apps`.
+    source: String,
+});
+arguments!(Nommage {
+    /// Numéro du profil, ou de la recette personnelle avec `kind: "custom"`.
+    profile_id: u8,
+    /// 10 caractères au plus.
+    name: String,
+    /// `profile` (par défaut) ou `custom`.
+    kind: Option<String>,
+    /// Dessin associé ; celui déjà connu s'il manque.
+    icon: Option<u8>,
+    machine: Option<String>,
+});
+arguments!(OrdreDesBoissons {
+    /// Le profil actif s'il manque.
+    profile_id: Option<u8>,
+    /// Dans l'ordre d'affichage, 12 au plus. Remplace l'ordre entier.
+    beverage_ids: Vec<u8>,
+    machine: Option<String>,
+});
+arguments!(ReglageMachine {
+    /// La clé donnée par get_settings.
+    cle: String,
+    /// Pour un réglage.
+    value: Option<i64>,
+    /// Pour une option.
+    on: Option<bool>,
+    machine: Option<String>,
 });
 arguments!(Boisson {
     beverage_id: u8,
@@ -239,6 +274,12 @@ pub static OUTILS: LazyLock<Vec<Outil>> = LazyLock::new(|| {
             async |s: Services, a: Machine| Ok(fiche_machine(&s.runtime, a.machine.as_deref())),
         ),
         Outil::new(
+            "get_system",
+            "statut:lecture",
+            "Fiche technique de la machine et du serveur. Interroge l'adresse de la machine, sans rien lui demander.",
+            |s: Services, a: Machine| systeme::show(s.runtime, s.base, s.parc, cible(a.machine)),
+        ),
+        Outil::new(
             "get_stats",
             "statut:lecture",
             "Compteurs et statistiques brutes de la machine, tels que lus la dernière fois.",
@@ -249,7 +290,18 @@ pub static OUTILS: LazyLock<Vec<Outil>> = LazyLock::new(|| {
             "journal:lecture",
             "Fenêtre du journal (déjà survenu, jamais un flux) — utiliser `depuis` pour ne récupérer que la suite \
              d'une lecture précédente.",
-            async |s: Services, a: Depuis| Ok(rendre(journal(&s.runtime, a.depuis.unwrap_or(0)))),
+            async |s: Services, a: Depuis| {
+                let depuis = systeme::Depuis { depuis: a.depuis.map(|d| d.to_string()) };
+                Ok(systeme::journal(s.runtime, Query(depuis)).await)
+            },
+        ),
+        Outil::new(
+            "clear_journal",
+            "journal:action",
+            "Vide le journal (machine ou apps). Irréversible.",
+            async |s: Services, a: Bac| {
+                Ok(systeme::vider_journal(s.runtime, Query(systeme::Bac { source: Some(a.source) })).await)
+            },
         ),
         Outil::new(
             "list_beverages",
@@ -279,6 +331,42 @@ pub static OUTILS: LazyLock<Vec<Outil>> = LazyLock::new(|| {
             "profils:lecture",
             "Profils de la machine (noms, favoris).",
             |s: Services, a: Machine| boissons::profils(s.runtime, s.base, cible(a.machine)),
+        ),
+        Outil::new(
+            "rename_profile",
+            "profils:action",
+            "Renomme un profil (ou une recette perso avec kind:\"custom\") de la machine. Écriture persistante, \
+             relecture automatique.",
+            async |s: Services, a: Nommage| {
+                let mut corps = json!(a);
+                corps["index"] = a.profile_id.into();
+                profils::nommer(s.runtime, s.base, cible(a.machine), requete(corps).await?).await
+            },
+        ),
+        Outil::new(
+            "set_favorite_profile",
+            "profils:action",
+            "Définit l'ordre des boissons d'un profil (12 au plus). Écriture persistante.",
+            async |s: Services, a: OrdreDesBoissons| {
+                let corps = requete(json!(a)).await?;
+                profils::favoris(s.runtime, s.base, cible(a.machine), corps).await
+            },
+        ),
+        Outil::new(
+            "get_settings",
+            "reglages:lecture",
+            "Réglages de la machine (dureté d'eau, arrêt automatique…), tels que lus la dernière fois.",
+            |s: Services, a: Machine| reglages::index(s.runtime, s.base, cible(a.machine)),
+        ),
+        Outil::new(
+            "write_settings",
+            "reglages:action",
+            "Écrit un réglage de la machine : `cle` et `value` pour une valeur, `cle` et `on` pour une option. \
+             Écriture persistante.",
+            async |s: Services, a: ReglageMachine| {
+                let corps = requete(json!(a)).await?;
+                reglages::ecrire(s.runtime, s.base, cible(a.machine), corps).await
+            },
         ),
         Outil::new(
             "get_bean_adapt",
@@ -404,33 +492,6 @@ fn fiche_machine(runtime: &Runtime, machine: Option<&str>) -> Response {
         Ok(id) => rendre(json!(runtime.vue().machines.iter().find(|m| m.id == id).map(resume))),
         Err(refus) => refuser(&refus),
     }
-}
-
-/// Tous les journaux en un seul, du plus ancien au plus récent.
-///
-/// `complet` : la fenêtre entière, faute de pouvoir garantir que rien ne manque après `depuis`.
-fn journal(runtime: &Runtime, depuis: u64) -> Value {
-    let vue = runtime.vue();
-    let journaux = || {
-        let machines = vue.machines.iter().map(|m| (Some(m.id.as_str()), &m.journal));
-        machines.chain([(None, &vue.journal)])
-    };
-    let jusqu = journaux().filter_map(|(_, lignes)| lignes.first()).map(|l| l.id).max().unwrap_or(0);
-    let rien_d_oublie =
-        |lignes: &[Ligne]| lignes.len() < JOURNAL_MAX || lignes.last().is_some_and(|ancienne| ancienne.id <= depuis);
-    // Un repère d'avant un redémarrage dépasse la numérotation actuelle.
-    let suite = (1..=jusqu).contains(&depuis) && journaux().all(|(_, lignes)| rien_d_oublie(lignes));
-    let mut lignes: Vec<_> = journaux()
-        .flat_map(|(machine, lignes)| lignes.iter().map(move |l| (machine, l)))
-        .filter(|(_, l)| !suite || l.id > depuis)
-        .collect();
-    lignes.sort_by_key(|(_, l)| l.id);
-    let lignes = lignes.into_iter().map(|(machine, ligne)| {
-        let mut vue = json!(ligne);
-        vue["machine"] = machine.into();
-        vue
-    });
-    json!({ "lignes": lignes.collect::<Vec<_>>(), "complet": !suite, "jusqu": jusqu })
 }
 
 fn lister_boissons(s: Services, machine: Option<String>) -> impl Future<Output = laravel::Result<Response>> + Send {
