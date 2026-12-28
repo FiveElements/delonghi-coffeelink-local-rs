@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 
+import { ChoixApparence } from './ChoixApparence';
+
 interface Entree {
     href: string;
     label: string;
@@ -130,7 +132,10 @@ export function Cadre({ titre, description, branche, children }: Props) {
     const telephone = useMediaQuery(TELEPHONE);
     const [menu, setMenu] = useState(false);
     const nav = (
-        <SideNav header={<SideNavHeading heading="De'Longhi LAN" icon={<NavIcon icon={<Icon icon={Coffee} />} />} />}>
+        <SideNav
+            header={<SideNavHeading heading="De'Longhi LAN" icon={<NavIcon icon={<Icon icon={Coffee} />} />} />}
+            footer={<ChoixApparence />}
+        >
             {PAGES.map(({ titre, entrees }) => (
                 <SideNavSection key={titre} title={titre}>
                     {entrees.map((p) => (

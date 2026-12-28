@@ -1,8 +1,11 @@
+# Fusionnées d'office quand la CI est verte (dependabot-fusion.yml) : le délai laisse le temps de
+# retirer une version piégée. Il ne retarde pas les correctifs de sécurité.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       mineures: { update-types: [minor, patch] }
     ignore:
@@ -11,13 +14,19 @@ updates:
   - package-ecosystem: npm
     directory: /app
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       mineures: { update-types: [minor, patch] }
+    ignore:
+      # Va de pair avec l'alias `vite` de package.json, que Dependabot ne suit pas : monter les deux à la main.
+      - dependency-name: vite-plus
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

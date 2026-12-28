@@ -1,5 +1,9 @@
 # De'Longhi LAN Server — Rust
 
+[![CI](https://github.com/FiveElements/delonghi-coffeelink-local-rs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FiveElements/delonghi-coffeelink-local-rs/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/FiveElements/delonghi-coffeelink-local-rs?label=release)](https://github.com/FiveElements/delonghi-coffeelink-local-rs/releases/latest)
+[![Licence GPL-3.0](https://img.shields.io/github/license/FiveElements/delonghi-coffeelink-local-rs?label=licence)](LICENSE)
+
 Portage en Rust de [delonghi-coffeelink-local](https://github.com/FiveElements/delonghi-coffeelink-local) :
 piloter une machine à café De'Longhi ECAM (gamme *Coffee Link*) en local, sans cloud.
 
@@ -87,6 +91,8 @@ ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à
 - **CI** (`.github/workflows/ci.yml`) : format, clippy et tests Rust, contrôles et build de l'interface, puis
   image Docker démarrée et interrogée (`scripts/essai-image.sh`). Depuis `main`, l'image essayée est publiée
   sous `ghcr.io/fiveelements/delonghi-coffeelink-local-rs:edge`.
+- **Dependabot** (`dependabot-fusion.yml`) : une PR dont toute la CI est verte, à jour avec `main`, est
+  fusionnée d'office, versions majeures comprises. Une PR rouge attend quelqu'un.
 - **Release** (`release.yml`) : mettre `version` à jour dans `Cargo.toml`, puis
   `git tag -a v0.2.0 -m "…" && git push origin v0.2.0`. L'image amd64 + arm64 est publiée sous
   `0.2.0`, `0.2` et `latest`, avec une release GitHub. Une étiquette qui ne porte pas la version de
