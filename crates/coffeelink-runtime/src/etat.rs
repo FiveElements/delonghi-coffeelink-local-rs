@@ -119,6 +119,8 @@ pub(crate) struct EtatMachine {
     pub dsn: Option<String>,
     pub ecoute_jusqua: Option<Instant>,
     pub annonce_en_cours: bool,
+    /// La dernière annonce a été acceptée : si la machine ne vient pas, c'est qu'elle ne peut pas.
+    pub annonce_acceptee: bool,
     pub session: Option<SessionLan>,
     pub session_depuis: Option<u64>,
     pub dernier_contact: Option<u64>,

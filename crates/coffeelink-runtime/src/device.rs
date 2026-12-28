@@ -235,8 +235,8 @@ fn echange_de_cles(rt: &Runtime, connexion: &Connexion, corps: &[u8]) -> Reponse
         let etat = if e.session.is_some() { "rouverte" } else { "établie" };
         e.noter(Sens::Entrant, "session", format!("{etat} avec {adresse}"));
         e.session = Some(session);
-        // Une session neuve recommence par `device_connected`.
-        e.visites = 0;
+        // `visites` continue : une vraie machine rouvre une session à chaque annonce et n'y fait
+        // qu'une visite. Repartir de zéro ne lui servirait jamais que `device_connected`.
         e.session_depuis = Some(time2);
         e.dernier_contact = Some(time2);
     });

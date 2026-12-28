@@ -283,16 +283,18 @@ async fn une_striker_recoit_et_envoie_ses_propres_proprietes() {
 }
 
 #[tokio::test]
-async fn une_session_rouverte_recommence_par_la_presence() {
+async fn une_machine_qui_rouvre_une_session_a_chaque_visite_est_servie() {
     let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
-    rt.ecouter(None).unwrap();
+    rt.lire_statistiques(None, &[(100, 10)]).unwrap();
+    let mut servies = Vec::new();
+    // Relevé sur une ECAM réelle : une session par annonce, une seule visite par session.
     for _ in 0..2 {
         let mut session = ouvrir_session(&mut flux).await;
-        let presence = visiter(&mut flux, &mut session).await;
-        assert_eq!(presence["data"]["properties"][0]["property"]["name"], "device_connected");
-        visiter(&mut flux, &mut session).await;
+        let visite = visiter(&mut flux, &mut session).await;
+        servies.push(visite["data"]["properties"][0]["property"]["name"].as_str().unwrap().to_owned());
     }
+    assert_eq!(servies, ["device_connected", "data_request"]);
 }
 
 async fn pousser_etat(flux: &mut TcpStream, session: &mut SessionLan) {

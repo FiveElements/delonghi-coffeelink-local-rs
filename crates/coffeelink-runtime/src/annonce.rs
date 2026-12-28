@@ -57,7 +57,12 @@ fn avancer(e: &mut EtatMachine) {
         let resume = match evenement {
             Evenement::Muette { id, libelle, restantes } => {
                 let autres = if restantes > 0 { format!(", et {restantes} autre(s) avec elle") } else { String::new() };
-                format!("{id} « {libelle} » abandonnée{autres} : la machine ne vient pas")
+                let cause = if e.annonce_acceptee {
+                    "la machine accepte nos annonces mais n'arrive pas jusqu'ici : un pare-feu ?"
+                } else {
+                    "la machine ne vient pas"
+                };
+                format!("{id} « {libelle} » abandonnée{autres} : {cause}")
             }
             Evenement::Repris { id, pas } => format!("{id} · « {pas} » sans réponse, remis en fin de tâche"),
             Evenement::Perdu { id, pas } => format!("{id} · « {pas} » sans réponse après reprise : abandonné"),
@@ -73,7 +78,9 @@ async fn annoncer(rt: &Runtime, machine: &Machine) {
     let corps = json!({ "local_reg": {
         "ip": rt.0.config.serveur_ip, "port": port, "uri": "/local_lan", "notify": 1,
     }});
-    let resume = match requete(machine, Method::POST, "/local_reg.json", Some(corps.to_string()), 8).await {
+    let resultat = requete(machine, Method::POST, "/local_reg.json", Some(corps.to_string()), 8).await;
+    machine.etat().annonce_acceptee = matches!(resultat, Ok((statut, _)) if statut < 300);
+    let resume = match resultat {
         // La machine répond 202 ; l'absence d'erreur ne se journalise pas toutes les 2,5 s.
         Ok((statut, _)) if statut < 300 => return,
         Ok((statut, _)) => format!("refusé : HTTP {statut}"),
