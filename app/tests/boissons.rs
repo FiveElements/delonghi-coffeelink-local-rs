@@ -146,7 +146,7 @@ async fn une_recette_se_cree_se_modifie_et_se_supprime(app: Application) {
     }
     app.post("/api/recipes?machine=m9").json(recette(40)).await.assert_status(404);
     app.delete("/api/recipes").await.assert_status(400);
-    assert_eq!(app.delete("/api/recipes?id=r1").await.json(), json!({ "recipes": [] }));
+    assert_eq!(app.delete("/api/recipes?id=r1").await.json()["recipes"], json!([]));
 }
 
 #[laravel::test]

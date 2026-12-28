@@ -25,6 +25,12 @@ pub enum Contenu {
         profil: Profil,
     },
     SynchroGrains(Synchro),
+    /// Couples (adresse, valeur), et la propriété qui les a portés s'il y en a une.
+    Reglages {
+        propriete: Option<String>,
+        releve: Vec<(u32, u32)>,
+        hex: String,
+    },
     /// Une recette, des noms ou le modèle, sous la forme que la version Node.js range en base.
     Propriete {
         nom: String,
