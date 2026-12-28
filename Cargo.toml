@@ -13,7 +13,7 @@ publish = false
 coffeelink-core = { path = "crates/coffeelink-core" }
 coffeelink-runtime = { path = "crates/coffeelink-runtime" }
 coffeelink-store = { path = "crates/coffeelink-store" }
-base64 = "0.22"
+base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
