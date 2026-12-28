@@ -24,9 +24,9 @@ pub const CORPS: usize = 64 * 1024;
 
 #[laravel::query]
 pub struct Designation {
-    machine: Option<String>,
-    id: Option<String>,
-    index: Option<i64>,
+    pub(super) machine: Option<String>,
+    pub(super) id: Option<String>,
+    pub(super) index: Option<i64>,
 }
 
 pub async fn page(runtime: Inject<Runtime>) -> Page {

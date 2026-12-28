@@ -12,7 +12,8 @@ use serde::Serialize;
 
 use crate::millis;
 
-const JOURNAL_MAX: usize = 100;
+/// Lignes gardées dans chaque journal ; au-delà, les plus anciennes sont oubliées.
+pub const JOURNAL_MAX: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]

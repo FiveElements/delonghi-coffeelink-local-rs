@@ -107,17 +107,18 @@ export function recaler(vue: Vue, ici: number): Vue {
     };
 }
 
-/** Appelle l'API pour une machine ; un refus devient une erreur, avec la phrase du serveur. */
+/** Appelle l'API, pour une machine s'il y a lieu ; un refus devient une erreur, avec la phrase du serveur. */
 export async function appeler<T>(
     chemin: string,
-    machine: string,
+    machine: string | null,
     { corps, ...options }: Omit<RequestInit, 'body'> & { corps?: unknown } = {},
 ): Promise<T> {
     let reponse: Response;
     let rendu: unknown;
     try {
         const suite = chemin.includes('?') ? '&' : '?';
-        reponse = await fetch(`/api/${chemin}${suite}machine=${encodeURIComponent(machine)}`, {
+        const cible = machine === null ? '' : `${suite}machine=${encodeURIComponent(machine)}`;
+        reponse = await fetch(`/api/${chemin}${cible}`, {
             ...options,
             ...(corps !== undefined && {
                 body: JSON.stringify(corps),

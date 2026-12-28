@@ -1,7 +1,7 @@
 use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
-use crate::http::handlers::{boissons, commande, ecoute, etat, grains, recettes, statistiques};
+use crate::http::handlers::{boissons, commande, ecoute, etat, grains, jetons, recettes, statistiques};
 
 pub fn routes(route: &mut Router) {
     route.get("/status", etat::show);
@@ -20,6 +20,9 @@ pub fn routes(route: &mut Router) {
     route.get("/recipes", recettes::index);
     route.post("/recipes", recettes::store);
     route.delete("/recipes", recettes::destroy);
+    route.get("/mcp-tokens", jetons::index);
+    route.post("/mcp-tokens", jetons::store);
+    route.delete("/mcp-tokens/{id}", jetons::destroy);
     grains(route);
 }
 

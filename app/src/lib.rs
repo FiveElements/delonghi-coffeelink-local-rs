@@ -4,6 +4,7 @@ pub mod config;
 mod enregistrement;
 mod grains;
 pub mod http;
+mod jetons;
 pub mod routes;
 pub mod testing;
 

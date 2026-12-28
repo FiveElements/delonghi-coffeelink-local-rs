@@ -26,6 +26,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `resources/js/pages/` — pages Inertia ; `resources/js/etat.ts` — état reçu par SSE ;
   `resources/js/compteurs.ts` — compteurs relus dans la base ; `resources/js/boissons.ts` et
   `resources/js/boissons/` — boissons, recettes et suivi d'une préparation.
+- `src/jetons.rs`, `src/http/handlers/mcp.rs` — accès MCP ; les outils (`mcp/outils.rs`) appellent les
+  handlers des routes HTTP, jamais le runtime pour agir. Une lecture ne met rien en file.
 - `src/grains.rs`, `resources/js/grains/` — configurations mémorisées et visuels des grains ; les
   trames sont dans `coffeelink-core`. Illustrations de `public/grains/` : propriété de De'Longhi.
 - `tests/` — tests HTTP (`#[laravel::test]`).

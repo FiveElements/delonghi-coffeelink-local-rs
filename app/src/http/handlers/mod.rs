@@ -14,6 +14,8 @@ pub mod commande;
 pub mod ecoute;
 pub mod etat;
 pub mod grains;
+pub mod jetons;
+pub mod mcp;
 pub mod recettes;
 pub mod statistiques;
 

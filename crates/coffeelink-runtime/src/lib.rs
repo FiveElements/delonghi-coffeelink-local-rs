@@ -33,7 +33,7 @@ use tokio::sync::watch;
 
 pub use depot::{Contenu, Donnee};
 use etat::{EtatMachine, EtatPort};
-pub use etat::{Ligne, MonitorDate, Sens, Vue, VueMachine};
+pub use etat::{JOURNAL_MAX, Ligne, MonitorDate, Sens, Vue, VueMachine};
 pub use grains::Balayage;
 pub use machine::ConfigMachine;
 use machine::Machine;
@@ -238,6 +238,11 @@ impl Runtime {
             machines,
             commandes: self.0.config.commandes,
         }
+    }
+
+    /// Ajoute au journal du serveur une ligne qui ne concerne aucune machine. Jamais de secret ici.
+    pub fn noter(&self, sujet: &'static str, resume: impl Into<String>) {
+        self.modifier_port(|p| p.journal.noter(Sens::Systeme, sujet, resume));
     }
 
     pub fn abonner(&self) -> watch::Receiver<u64> {

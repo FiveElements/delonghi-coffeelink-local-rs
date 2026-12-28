@@ -50,6 +50,19 @@ docker compose down             # la base reste dans le volume delonghi-coffeeli
 
 Le pare-feu de l'hôte doit laisser la machine joindre le port 3000.
 
+### Brancher un assistant (MCP)
+
+La page « Accès MCP » crée des jetons et montre la commande à lancer pour Claude Code :
+
+```sh
+claude mcp add --transport http delonghi http://<serveur>:8000/mcp --header "Authorization: Bearer <jeton>"
+```
+
+Un jeton n'est affiché qu'à sa création ; la base n'en garde que l'empreinte. Il ne donne que les
+portées cochées : la lecture ne déclenche rien sur la machine, l'action peut préparer une boisson.
+Le point d'accès est toujours ouvert, mais refuse tout sans jeton valide : pour le couper, révoquer
+les jetons. `COFFEELINK_COMMANDES=false` y interdit aussi toute commande à la machine.
+
 ### Reprendre la base de la version Node.js
 
 Le schéma est le même (v4). Travailler sur une **copie**, faite avec `VACUUM INTO` (copier le seul
@@ -84,7 +97,8 @@ d'écoute, séparé de celui de l'interface.
 
 ## Sécurité
 
-Comme la version Node.js, ce serveur n'a pas d'authentification : ne pas l'exposer sur Internet.
+Comme la version Node.js, l'interface n'a pas d'authentification : ne pas l'exposer sur Internet. Seul
+`/mcp` exige un jeton, que l'interface permet à tout le réseau local de créer.
 Le fichier `app/.env` et la base contiennent les clés LAN : les traiter comme des fichiers de mots de passe.
 
 ## Licence
