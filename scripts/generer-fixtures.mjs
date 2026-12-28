@@ -4,6 +4,7 @@
 //
 // Les clés et aléas sont fictifs. Les trames sont les captures déjà publiées dans ce dépôt.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -122,6 +123,92 @@ ecrire("parametres.json", {
     [...sceller([0xd0, 0x11, 0xa2, 0x0f, 0x0b, 0xb8, 0, 0, 0x23, 0x91, 0, 105, 0xff, 0xff, 0xff, 0xff, 0, 0]), 1, 2, 3, 4],
   ].map((octets) => { const valeur = Buffer.from(octets).toString("base64"); return { valeur, attendu: decodeParameters(valeur).entries.map((e) => [e.id, e.value]) }; }),
 });
+
+// Les profils de grains. Les constructeurs de trames vivent dans `server.ts`, qui démarre un serveur
+// dès qu'on l'importe : on en extrait donc le texte, tel quel, pour l'exécuter seul.
+{
+  const B = await importer("bean-adapt.ts"), P = await importer("profiles.ts"), I = await importer("image-grains.ts");
+  const texte = readFileSync(join(source, "server.ts"), "utf8").replaceAll("\r", "");
+  const extraire = (motif) => { const m = motif.exec(texte); if (!m) throw new Error(`introuvable dans server.ts : ${motif}`); return m[0]; };
+  const trames = new Function("encodeBeanName", stripTypeScriptTypes([
+    /^function crc16\(.*$/m, /^function seal\(.*$/m, /^const frameSelectBean = .*$/m, /^const frameBeanSystem = .*$/m,
+    /^function frameBeanSystemSave\([\s\S]*?^\}$/m,
+  ].map(extraire).join("\n")) + "\nreturn { frameSelectBean, frameBeanSystem, frameBeanSystemSave };")(B.encodeBeanName);
+  const hexa = (b) => Buffer.from(b).toString("hex").replace(/(..)/g, "$1 ").trim();
+  const b64 = (octets) => Buffer.from(octets).toString("base64");
+  const essayer = (f) => { try { return f(); } catch { return null; } };
+  const suite = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+
+  const ecritures = [];
+  const ecrire1 = (index, nom, reglages, visible = true) => ecritures.push({ index, nom, reglages, visible, trame: hexa(trames.frameBeanSystemSave(index, nom, ...reglages, visible)) });
+  for (const m of suite(B.GRINDER_MIN, B.GRINDER_MAX)) for (const t of suite(B.TEMPERATURE_MIN, B.TEMPERATURE_MAX)) for (const a of suite(B.AROMA_MIN, B.AROMA_MAX)) ecrire1(1 + (m + t + a) % 5, "Grain A", [m, t, a]);
+  const NOMS = ["", " ", "Été à l'œuvre", "vingt caractères ok!", "vingt et un caractères", "x".repeat(60), "咖啡", "☕🫘", "y".repeat(19) + "🫘", "y".repeat(18) + "🫘", "a\nb", "Ω".repeat(20)];
+  for (const nom of NOMS) for (const visible of [true, false]) ecrire1(3, nom, [4, 3, 2], visible);
+
+  // Réponses : l'écriture prolongée de l'octet « actif », puis des trames abîmées.
+  const profil = (index, nom, r, visible, actif) => {
+    const corps = [...trames.frameBeanSystemSave(index, nom, ...r, true).subarray(0, 49), visible, actif, 0, 0];
+    corps[0] = 0xd0; corps[1] = 0x34; corps[2] = 0xba;
+    const c = crcCcitt(corps); corps.splice(-2, 2, c >> 8, c & 0xff);
+    return corps;
+  };
+  const refaire = (octets, f) => { const o = [...octets]; f(o); o[1] = o.length - 1; const c = crcCcitt(o); o.splice(-2, 2, c >> 8, c & 0xff); return o; };
+  const bon = profil(2, "Grain B", [4, 3, 2], 1, 1);
+  const profils = [
+    ...NOMS.map((n, i) => profil(i % 6, n, [1 + i % 7, i % 6, 1 + i % 5], i % 3, i % 2)),
+    profil(9, "  bords\t ", [255, 200, 0], 1, 7),
+    bon, [...bon, 1, 2, 3, 4], bon.slice(0, 50), bon.slice(0, 52), bon.map((o, i) => (i === 45 ? 5 : o)),
+    refaire(bon, (o) => (o[2] = 0xb0)), refaire(bon, (o) => o.splice(50, 1)), refaire(bon, (o) => o.splice(50, 0, 9)), [], [0xd0],
+  ].map((o) => { const valeur = b64(o); return { valeur, attendu: essayer(() => P.decodeBeanSystem(valeur)) }; });
+
+  // Les relevés réels de `verif-beansync.ts`, puis des formes qu'il faut refuser.
+  const reels = [
+    "d02fa10f01f40000002c000018db00002362000024540000000300000007000000000000000000000000000000001ff7",
+    "d02fa10f01f40000002c000018db0000236200002454000000020000000000000000000000000000000000000000b8af",
+    "d02fa10f01f40000002c000018c90000236f00002454000000030000001f00000000000000000000000000000000257d",
+    "d01ba10f00cd32313730353544553231303331373430323936 00c36f".replace(" ", ""),
+  ].map((h) => [...Buffer.from(h, "hex")]);
+  const synchros = [
+    ...reels, [...reels[0], 9, 9, 9, 9], reels[0].slice(0, 40), reels[0].map((o, i) => (i === 20 ? o ^ 1 : o)),
+    refaire(reels[0], (o) => o.splice(26, 20)), refaire(reels[0], (o) => o.splice(22, 24)), refaire(reels[0], (o) => o.splice(26, 1)),
+    refaire(reels[0], (o) => (o[2] = 0xa2)), refaire(reels[0], (o) => o.splice(4, 42)), refaire(reels[0], (o) => o.fill(0xff, 6, 46)), [],
+  ].map((o) => {
+    const valeur = b64(o);
+    // Les champs que le serveur range dans sa base.
+    return { valeur, attendu: essayer(() => { const { selected, ecoulementMs, espressos, mots, hex } = P.decodeBeanSync(valeur); return { selected, ecoulementMs, espressos, mots, hex }; }) };
+  });
+
+  const affinages = [];
+  for (const actuels of [[4, 1, 3], [1, 0, 1], [7, 5, 5], [2, 4, 2], [0, 9, 0], [20, -3, 200]])
+    for (const ecoulement of [0, 9, 9.99, 10, 15, 19.9, 20, 120])
+      for (const crema of [0, 1, 2, 3, 4]) for (const gout of [1, 2, 3, 4])
+        affinages.push({ actuels, ecoulement, crema, gout, attendu: essayer(() => B.computeBeanAdapt({ grinder: actuels[0], temperature: actuels[1], aroma: actuels[2] }, { flowTime: ecoulement, crema, taste: gout })) });
+  const compositions = [];
+  for (const melange of [0, 1, 2, 3]) for (const torrefaction of [0, 1, 2, 3, 4, 5]) compositions.push({ melange, torrefaction, attendu: essayer(() => B.composeGrainNeuf({ melange, torrefaction })) });
+
+  const WEBP = b64([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50, 9, 9, 9]), PNG = "iVBORw0KGgo=", JPEG = "/9j/4AAQ";
+  const lourd = (octets) => ({ url: `data:image/webp;base64,${WEBP}`, remplissage: octets - 15 });
+  const photos = [
+    { url: `data:image/webp;base64,${WEBP}` }, { url: `  DATA:Image/PNG;Base64,${PNG}\n` }, { url: `data:image/jpeg;base64,${JPEG}` },
+    { url: "data:image/jpeg;base64,/9j/4A" }, { url: "data:image/jpeg;base64,/9j/4B==" }, { url: "data:image/jpeg;base64,/9j/\n 4AAQ" },
+    { url: `data:image/png;base64,${JPEG}` }, { url: "data:image/webp;base64,UklGRgECAwRXQVZF" }, { url: "data:image/svg+xml;base64,PHN2Zz4=" },
+    { url: "data:image/png;charset=x;base64,AAAA" }, { url: `data:image/png,${PNG}` }, { url: "data:;base64,AAAA" }, { url: "" }, { url: "photo.png" }, { url: "é" },
+    { url: "data:image/png;base64," }, { url: "data:image/png;base64,*" }, { url: "data:image/png;base64,AAAAA" }, { url: "data:image/png;base64,AAA=A" }, { url: "data:image/png;base64,AA=" },
+    lourd(I.TAILLE_MAX - 2), lourd(I.TAILLE_MAX + 1), lourd(I.TAILLE_MAX * 2 + 2),
+  ].map((p) => {
+    try {
+      const { mime, bytes } = I.decoderDataUrl(p.url + "A".repeat((p.remplissage ?? 0) / 3 * 4));
+      return { ...p, mime, taille: bytes.length, contenu: I.typeParOctets(bytes) };
+    } catch (e) { return { ...p, erreur: e.message }; }
+  });
+
+  ecrire("grains.json", {
+    bornes: [[B.GRINDER_MIN, B.GRINDER_MAX, true], [B.TEMPERATURE_MIN, B.TEMPERATURE_MAX, false], [B.AROMA_MIN, B.AROMA_MAX, true]].map(([min, max, verified]) => ({ min, max, verified })),
+    lectures: suite(0, 9).map((i) => [i, hexa(trames.frameBeanSystem(i))]),
+    selections: suite(1, 5).map((i) => [i, hexa(trames.frameSelectBean(i))]),
+    ecritures, profils, synchros, affinages, compositions, photos,
+  });
+}
 
 // Le schéma d'une base neuve, tel que SQLite le conserve. Le module crée sa base à son chargement.
 const jetable = mkdtempSync(join(tmpdir(), "schema-"));

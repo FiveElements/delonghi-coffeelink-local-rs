@@ -3,8 +3,9 @@
 Portage en Rust de [delonghi-coffeelink-local](https://github.com/FiveElements/delonghi-coffeelink-local) :
 piloter une machine à café De'Longhi ECAM (gamme *Coffee Link*) en local, sans cloud.
 
-> **État : prototype en lecture seule**, pas encore essayé sur une vraie machine. Il ouvre la session
-> LAN, affiche l'état et relève les compteurs ; il ne prépare aucune boisson. Pour piloter une machine, utiliser la version
+> **État : prototype en lecture seule par défaut**, pas encore essayé sur une vraie machine. Il ouvre
+> la session LAN, affiche l'état, relève les compteurs et lit les profils de grains, qu'il ne modifie
+> qu'avec `COFFEELINK_COMMANDES=true` ; il ne prépare aucune boisson. Pour piloter une machine, utiliser la version
 > Node.js ci-dessus.
 
 > Projet personnel d'interopérabilité, sans aucun lien avec De'Longhi. « De'Longhi », « Coffee

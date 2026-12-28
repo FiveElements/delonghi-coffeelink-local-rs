@@ -388,6 +388,9 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
         e.file.reponse_recue(ecam::MONITOR, millis());
         return;
     }
+    if crate::grains::recevoir(machine, e, nom, valeur) {
+        return;
+    }
     if nom != "data_response" {
         e.file.propriete_recue(nom, millis());
         // Le nom seul : une valeur peut porter un numéro de série ou un nom saisi par l'utilisateur.

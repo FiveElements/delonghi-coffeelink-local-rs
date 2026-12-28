@@ -112,7 +112,8 @@ export async function appeler<T>(
     let reponse: Response;
     let rendu: unknown;
     try {
-        reponse = await fetch(`/api/${chemin}?machine=${encodeURIComponent(machine)}`, {
+        const suite = chemin.includes('?') ? '&' : '?';
+        reponse = await fetch(`/api/${chemin}${suite}machine=${encodeURIComponent(machine)}`, {
             ...options,
             ...(corps !== undefined && {
                 body: JSON.stringify(corps),
