@@ -245,7 +245,7 @@ export function suivre({ monitor, file }: VueMachine, maintenant: number, coulai
 const REGROUPEMENT = 400;
 
 /** Une donnée de l'API, relue chaque fois que `version` change. L'ancienne reste montrée entre-temps. */
-export function useLecture<T>(chemin: string, machine: string, version: number) {
+export function useLecture<T>(chemin: string, machine: string, version: number | string) {
     const [lue, setLue] = useState<{ chemin: string; donnees: T } | null>(null);
     const [erreur, setErreur] = useState<string | null>(null);
     const jamais = lue?.chemin !== chemin;

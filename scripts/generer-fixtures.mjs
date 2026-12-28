@@ -222,7 +222,8 @@ ecrire("parametres.json", {
   const boissons = {}, modeles = {};
   for (const cle of [...B.MODEL_KEYS, "00000", ""]) {
     const c = B.catalogFor(cle);
-    modeles[cle] = { cle: c.key, repli: c.fallback, profils: c.model.nProfiles, ids: c.beverages.map((b) => b.id).join(" "), ingredients: c.beverages.map((b) => b.ingredients.join(",")).join(" ") };
+    const striker = /striker/i.test(String((cle ? B.modelSheet(cle) : null)?.appModelId ?? c.model.appModelId ?? ""));
+    modeles[cle] = { cle: c.key, repli: c.fallback, striker, profils: c.model.nProfiles, ids: c.beverages.map((b) => b.id).join(" "), ingredients: c.beverages.map((b) => b.ingredients.join(",")).join(" ") };
     for (const b of c.beverages) boissons[b.id] = [b.label, b.slug, b.category, b.unaddressable, b.bounds, ...[1, 2, 5].map((p) => c.profileProp(b, p))];
   }
   const parametres = Array.from({ length: 41 }, (_, id) => { const i = B.paramInfo(id); return [i.name, i.label, i.unit, i.kind]; });

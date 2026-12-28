@@ -5,6 +5,7 @@ use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+use coffeelink_core::ecam::Generation;
 use coffeelink_core::monitor::Monitor;
 use coffeelink_core::session::SessionLan;
 use coffeelink_core::taches::{File, VueFile};
@@ -117,6 +118,9 @@ pub(crate) struct EtatPort {
 pub(crate) struct EtatMachine {
     /// Adresse à laquelle la machine a répondu, quand elle est configurée par son nom.
     pub adresse: Option<IpAddr>,
+    pub label: Option<String>,
+    /// Se déduit du modèle, qui n'est connu qu'une fois la machine lue.
+    pub generation: Generation,
     pub dsn: Option<String>,
     pub ecoute_jusqua: Option<Instant>,
     pub annonce_en_cours: bool,

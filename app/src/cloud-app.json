@@ -1,0 +1,13 @@
+{
+    "gigya": {
+        "apiKey": "4_DRIMLu7jk9bkKwpRRoQOuw",
+        "datacenter": "eu1"
+    },
+    "ayla": {
+        "appId": "DLonghiCoffeeIdKit-sQ-id",
+        "appSecret": "DLonghiCoffeeIdKit-HT6b0VNd4y6CSha9ivM5k8navLw",
+        "userServiceUrl": "https://user-field-eu.aylanetworks.com",
+        "deviceServiceUrl": "https://ads-eu.aylanetworks.com",
+        "refreshPath": "/users/refresh_token.json"
+    }
+}

@@ -1,8 +1,9 @@
 use std::net::IpAddr;
 use std::path::PathBuf;
 
+use coffeelink_core::catalogue::generation;
 use coffeelink_runtime::{Config, ConfigMachine, Generation};
-use coffeelink_store::{Base, MACHINE_INITIALE};
+use coffeelink_store::{Base, MACHINE_INITIALE, Objet};
 use laravel::config::Section;
 
 // Pas de `Debug` : cette section porte la clé LAN.
@@ -43,6 +44,14 @@ pub struct Coffeelink {
     pub hotes: Vec<String>,
 }
 
+/// Les réglages d'une machine que l'environnement impose : l'interface ne peut pas les changer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Impose {
+    pub ip: bool,
+    pub cle_lan: bool,
+    pub dsn: bool,
+}
+
 fn rempli(v: &Option<String>) -> Option<String> {
     v.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned)
 }
@@ -61,12 +70,23 @@ impl Coffeelink {
         }
     }
 
+    /// L'environnement ne décrit que la première machine.
+    pub fn impose(&self, id: &str) -> Impose {
+        if id != MACHINE_INITIALE {
+            return Impose::default();
+        }
+        let [ip, cle_lan, dsn] = [&self.machine_ip, &self.cle_lan, &self.dsn].map(|v| rempli(v).is_some());
+        Impose { ip, cle_lan, dsn }
+    }
+
     /// Les machines de la base, celle par défaut en tête.
     pub fn machines(&self, base: &Base) -> coffeelink_store::Result<Vec<ConfigMachine>> {
         let mut machines = Vec::new();
         for m in base.machines()? {
             let donnees = base.machine(&m.id);
             let cle = donnees.cle_lan()?;
+            let modele: Option<Objet> = donnees.meta("model")?;
+            let modele = modele.as_ref().and_then(|m| m.get("key")?.as_str());
             let mut config = ConfigMachine {
                 label: m.label().map(str::to_owned),
                 ip: donnees.adresse()?,
@@ -74,7 +94,7 @@ impl Coffeelink {
                 dsn: donnees.dsn()?,
                 cle_lan_id: cle.as_ref().map(|c| c.id),
                 cle_lan: cle.map(|c| c.cle).unwrap_or_default(),
-                generation: Generation::default(),
+                generation: modele.map(generation).unwrap_or_default(),
                 id: m.id,
             };
             if config.id == MACHINE_INITIALE {
@@ -90,7 +110,7 @@ impl Coffeelink {
 
     fn imposer(&self, m: &mut ConfigMachine) {
         m.port = self.machine_port;
-        m.generation = self.generation.unwrap_or_default();
+        m.generation = self.generation.unwrap_or(m.generation);
         m.ip = rempli(&self.machine_ip).or(m.ip.take());
         m.dsn = rempli(&self.dsn).or(m.dsn.take());
         // La clé et son numéro vont ensemble : ne jamais associer l'une à celui d'une autre.
@@ -105,6 +125,7 @@ impl Coffeelink {
 mod tests {
     #![allow(clippy::unwrap_used)]
 
+    use coffeelink_runtime::Generation;
     use coffeelink_store::Base;
     use laravel::config::Env;
     use serde_json::json;
@@ -133,6 +154,21 @@ mod tests {
 
         base.definir_reglage("defaultMachine", &json!("m2"), 1).unwrap();
         assert_eq!(Coffeelink::from_env(&Env::default()).machines(&base).unwrap()[0].id, "m2");
+    }
+
+    #[test]
+    fn la_generation_vient_du_modele_sauf_si_elle_est_imposee() {
+        let base = base();
+        for id in ["m1", "m2"] {
+            base.machine(id).definir_meta("model", &json!({ "key": "17072" }), 1).unwrap();
+        }
+        let generations = |env: Env| -> Vec<_> {
+            let machines = Coffeelink::from_env(&env).machines(&base).unwrap();
+            machines.iter().map(|m| m.generation).collect()
+        };
+        assert_eq!(generations(Env::default()), [Generation::Striker; 2]);
+        let impose = Env::from_iter([("MACHINE_GENERATION", "classic")]);
+        assert_eq!(generations(impose), [Generation::Classic, Generation::Striker]);
     }
 
     #[test]

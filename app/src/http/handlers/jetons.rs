@@ -50,7 +50,7 @@ pub async fn store(runtime: Inject<Runtime>, base: Inject<Base>, request: Reques
     }
     let resume = format!("créé « {nom} » ({} portée(s))", scopes.len());
     let cree = task::spawn_blocking(move || jetons::creer(&base, &nom, &scopes, maintenant())).await??;
-    runtime.noter("jeton MCP", resume);
+    runtime.noter_serveur("jeton MCP", resume);
     // Le seul passage du jeton en clair : aucun cache ne doit le retenir.
     Ok((StatusCode::CREATED, Json(cree)).into_response().with_header("cache-control", "no-store"))
 }
@@ -67,6 +67,6 @@ pub async fn destroy(
         let corps = json!({ "revoked": false, "error": "jeton inconnu, ou déjà révoqué" });
         return Ok((StatusCode::NOT_FOUND, Json(corps)).into_response());
     }
-    runtime.noter("jeton MCP", format!("révoqué #{id}"));
+    runtime.noter_serveur("jeton MCP", format!("révoqué #{id}"));
     Ok(Json(json!({ "revoked": true })).into_response())
 }

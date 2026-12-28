@@ -16,7 +16,7 @@ Il faut Rust (la version est fixée par `rust-toolchain.toml`) et Node.js pour c
 
 ```sh
 cd app
-cp .env.example .env        # puis renseigner COFFEELINK_SERVER_IP, MACHINE_IP, LANIP_KEY, LANIP_KEY_ID
+cp .env.example .env        # puis renseigner COFFEELINK_SERVER_IP
 cargo run -- key:generate
 npm ci && npm run build
 cargo run                   # interface sur http://localhost:8000
@@ -25,6 +25,15 @@ cargo run                   # interface sur http://localhost:8000
 **Arrêter d'abord le serveur Node.js** : la machine ne garde qu'un seul interlocuteur local. Rien ne
 lui est envoyé avant d'avoir lancé l'écoute depuis l'interface ; elle s'arrête seule après 5 minutes.
 La machine doit pouvoir joindre ce poste sur le port 3000 (pare-feu).
+
+### Déclarer la machine
+
+La page **Machines** ajoute, nomme, configure et retire les machines, sans redémarrer. Pour chacune :
+donner son adresse sur le réseau local, puis récupérer sa clé LAN avec le compte De'Longhi de son
+propriétaire. C'est le seul moment où ce serveur sort du réseau local, et seulement sur demande ; le
+mot de passe n'est jamais enregistré. La mémorisation de la session du compte est facultative.
+
+La récupération de la clé n'a été essayée que contre de faux services.
 
 ### Avec Docker
 
@@ -40,7 +49,8 @@ COFFEELINK_SERVER_IP=192.168.x.x
 MACHINE_SOURCE_IP=172.18.0.1
 ```
 
-`MACHINE_IP`, `LANIP_KEY` et `LANIP_KEY_ID` s'y ajoutent si la base ne les contient pas. Puis :
+`MACHINE_IP`, `LANIP_KEY` et `LANIP_KEY_ID` peuvent s'y ajouter : ils l'emportent alors sur la page
+Machines pour la première machine. Puis :
 
 ```sh
 docker compose up -d --build    # interface sur http://localhost:8000, réservée à ce poste

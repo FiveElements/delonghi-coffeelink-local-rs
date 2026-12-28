@@ -1,7 +1,9 @@
 use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
-use crate::http::handlers::{boissons, commande, ecoute, etat, grains, jetons, recettes, statistiques};
+use crate::http::handlers::{
+    boissons, commande, ecoute, etat, grains, jetons, liaison, machines, recettes, statistiques,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/status", etat::show);
@@ -24,6 +26,24 @@ pub fn routes(route: &mut Router) {
     route.post("/mcp-tokens", jetons::store);
     route.delete("/mcp-tokens/{id}", jetons::destroy);
     grains(route);
+    parc(route);
+}
+
+/// Les machines, et ce qu'il faut pour leur parler.
+fn parc(route: &mut Router) {
+    let corps = LimitBody::bytes(grains::CORPS);
+    route.get("/machines", machines::index);
+    route.post("/machines", machines::store).middleware(corps);
+    route.post("/machines/{id}", machines::update).middleware(corps);
+    route.delete("/machines/{id}", machines::destroy);
+    route.get("/machine", liaison::adresse);
+    route.post("/machine", liaison::definir_adresse).middleware(corps);
+    route.delete("/machine", liaison::oublier_adresse);
+    route.get("/lankey", liaison::cle);
+    route.post("/lankey", liaison::decouvrir_cle).middleware(corps);
+    route.delete("/lankey", liaison::oublier_cle);
+    route.get("/cloudsession", liaison::session);
+    route.delete("/cloudsession", liaison::oublier_session);
 }
 
 fn grains(route: &mut Router) {
