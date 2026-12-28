@@ -146,6 +146,14 @@ impl Tache {
         self
     }
 
+    pub fn genre(&self) -> Genre {
+        self.genre
+    }
+
+    pub fn libelle(&self) -> &str {
+        &self.libelle
+    }
+
     fn id(&self) -> String {
         format!("t{}", self.numero)
     }

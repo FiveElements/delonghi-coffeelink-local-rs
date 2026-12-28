@@ -15,6 +15,10 @@ pub struct Coffeelink {
     #[env("MACHINE_SOURCE_IP")]
     pub machine_source: Option<IpAddr>,
 
+    /// Autorise ce qui agit sur une machine ; sinon le serveur ne fait que lire.
+    #[env("COFFEELINK_COMMANDES", default = false)]
+    pub commandes: bool,
+
     #[env("DATA_DIR", default = "data")]
     pub donnees: String,
     #[env("DATABASE_FILE")]
@@ -49,7 +53,12 @@ impl Coffeelink {
     }
 
     pub fn serveur(&self) -> Config {
-        Config { serveur_ip: rempli(&self.serveur_ip), port: self.port, machine_source: self.machine_source }
+        Config {
+            serveur_ip: rempli(&self.serveur_ip),
+            port: self.port,
+            machine_source: self.machine_source,
+            commandes: self.commandes,
+        }
     }
 
     /// Les machines de la base, celle par défaut en tête.

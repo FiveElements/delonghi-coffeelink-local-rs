@@ -22,7 +22,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub use coffeelink_core::ecam::Generation;
 pub use coffeelink_core::taches::Enfilee;
-use coffeelink_core::taches::{Attente, DELAI_REPONSE, Genre, Pas, Rang, Tache};
+pub use coffeelink_core::taches::{Attente, DELAI_REPONSE, Genre, Pas, Rang, Tache};
 use coffeelink_core::{ecam, parametres};
 use tokio::sync::watch;
 
@@ -44,6 +44,9 @@ pub struct Config {
     pub port: u16,
     /// Adresse supplémentaire admise sur ce port, quand un NAT masque celle des machines.
     pub machine_source: Option<IpAddr>,
+    /// Autorise les tâches qui agissent sur une machine. Faux tant que la liaison n'a pas été
+    /// éprouvée en lecture sur la vraie machine.
+    pub commandes: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -53,6 +56,11 @@ pub enum Refus {
     MachineInconnue(String),
     #[error("{0}")]
     Impossible(String),
+}
+
+/// Une trame ECAM telle que la machine l'attend : suivie de l'heure, en base64.
+pub fn dater(trame: &[u8]) -> String {
+    ecam::valeur_datapoint(trame, secondes())
 }
 
 #[derive(Clone)]
@@ -144,18 +152,34 @@ impl Runtime {
     ///
     /// Comme [`Runtime::ecouter`], ou si la file est pleine.
     pub fn lire_statistiques(&self, id: Option<&str>, plages: &[(u16, u8)]) -> Result<Enfilee, Refus> {
-        let secondes = secondes();
         let pas = plages.iter().map(|&(premier, quantite)| {
-            let trame = ecam::valeur_datapoint(&parametres::demande(premier, quantite), secondes);
+            let trame = dater(&parametres::demande(premier, quantite));
             let attente = Attente::Reponse { trame, commande: parametres::COMMANDE };
             Pas::new(format!("Compteurs {premier} (+{quantite})"), attente, DELAI_REPONSE)
         });
         let tache = Tache::new("Lecture des compteurs", Rang::LectureBasse, Genre::Lecture, pas.collect())
             .avec_cle(format!("stats:{plages:?}"));
+        self.demander(id, tache)
+    }
+
+    /// Met une tâche en file et écoute la machine le temps de la mener. Seul chemin vers une machine.
+    ///
+    /// # Errors
+    ///
+    /// Comme [`Runtime::ecouter`], si la file est pleine, ou si la tâche agit sur la machine alors
+    /// que [`Config::commandes`] ne l'autorise pas.
+    pub fn demander(&self, id: Option<&str>, tache: Tache) -> Result<Enfilee, Refus> {
+        self.machine(id)?;
+        if tache.genre() == Genre::Commande && !self.0.config.commandes {
+            return Err(Refus::Impossible(
+                "commandes désactivées : ce serveur est en lecture seule (COFFEELINK_COMMANDES)".into(),
+            ));
+        }
+        let libelle = tache.libelle().to_owned();
         self.ecouter_pour(id, |e| {
             let enfilee = e.file.enfiler(tache, millis()).map_err(|pleine| Refus::Impossible(pleine.to_string()))?;
             let suite = if enfilee.fusionnee { "déjà demandée" } else { "demandée" };
-            e.noter(Sens::Systeme, "tâche", format!("{} · lecture des compteurs {suite}", enfilee.id));
+            e.noter(Sens::Systeme, "tâche", format!("{} « {libelle} » {suite}", enfilee.id));
             Ok(enfilee)
         })
     }
@@ -202,7 +226,13 @@ impl Runtime {
     pub fn vue(&self) -> Vue {
         let machines = self.0.machines.iter().map(|m| m.vue(self.probleme(m))).collect();
         let port = self.port();
-        Vue { maintenant: millis(), port: port.port, journal: port.journal.lignes(), machines }
+        Vue {
+            maintenant: millis(),
+            port: port.port,
+            journal: port.journal.lignes(),
+            machines,
+            commandes: self.0.config.commandes,
+        }
     }
 
     pub fn abonner(&self) -> watch::Receiver<u64> {

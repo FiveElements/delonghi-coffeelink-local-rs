@@ -6,7 +6,9 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
-use coffeelink_runtime::{Config, ConfigMachine, Contenu, Generation, Refus, Runtime, VueMachine};
+use coffeelink_runtime::{
+    Attente, Config, ConfigMachine, Contenu, Generation, Genre, Pas, Rang, Refus, Runtime, Tache, VueMachine,
+};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
@@ -17,7 +19,7 @@ const CLE_2: &str = "dW5lLWF1dHJlLWNsZS1maWN0aXZl";
 const REPOS: &str = "0BJ1DwIAAQgABwAAAAAAAADOZw==";
 
 fn serveur() -> Config {
-    Config { serveur_ip: Some("127.0.0.1".into()), port: 0, machine_source: None }
+    Config { serveur_ip: Some("127.0.0.1".into()), port: 0, machine_source: None, commandes: false }
 }
 
 fn machine(adresse: Option<SocketAddr>) -> ConfigMachine {
@@ -436,4 +438,21 @@ async fn un_enregistrement_se_compte_et_son_echec_se_dit() {
     assert_eq!((vue.enregistrements, vue.journal.len(), vue.journal[0].sujet), (1, 1, "base"));
     drop(rt);
     temoin("m1", Err("le runtime a disparu".into()));
+}
+
+#[tokio::test]
+async fn sans_autorisation_rien_n_agit_sur_la_machine() {
+    let agir = || {
+        let pas = Pas::new("Préparation", Attente::Fenetre { trame: "AAA=".into() }, 75_000);
+        Tache::new("Café", Rang::Commande, Genre::Commande, vec![pas])
+    };
+    let rt = lancer(serveur(), [machine(None)]);
+    rt.demarrer().await.unwrap();
+    assert!(matches!(rt.demander(None, agir()), Err(Refus::Impossible(_))));
+    let vue = seule(&rt);
+    assert_eq!((vue.file.total, vue.ecoute_jusqua), (0, None), "un refus ne doit même pas s'annoncer");
+
+    let rt = lancer(Config { commandes: true, ..serveur() }, [machine(None)]);
+    rt.demarrer().await.unwrap();
+    assert_eq!(rt.demander(None, agir()).unwrap().position, 0);
 }

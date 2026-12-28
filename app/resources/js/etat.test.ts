@@ -37,6 +37,7 @@ const MACHINE = {
 const VUE: Vue = {
     maintenant: 1_000_000,
     port: 3000,
+    commandes: false,
     journal: [ligne(3, 995_000), ligne(1, 900_000)],
     machines: [MACHINE, { ...MACHINE, id: 'm2', label: 'Bureau', journal: [ligne(4, 999_000)] }],
 };

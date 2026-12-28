@@ -1,4 +1,3 @@
-import { AppShell } from '@astryxdesign/core/AppShell';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
@@ -7,14 +6,11 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Section } from '@astryxdesign/core/Section';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { pixel, proportional, Table } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { Timestamp } from '@astryxdesign/core/Timestamp';
-import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { VStack } from '@astryxdesign/core/VStack';
-import { Head } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 
 import {
@@ -33,6 +29,7 @@ import {
     type Vue,
     type VueMachine,
 } from '../etat';
+import { Cadre } from '../Cadre';
 import { compteursConnus, useStatistiques, type Compteur } from '../compteurs';
 
 const SENS = { entrant: 'Reçu', sortant: 'Envoyé', systeme: 'Serveur' } as const;
@@ -240,36 +237,29 @@ export default function Pilotage({ vue: initiale }: { vue: Vue }) {
     const colonnes = vue.machines.length > 1 ? [COLONNES[0], COLONNE_MACHINE, ...COLONNES.slice(1)] : COLONNES;
 
     return (
-        <AppShell topNav={<TopNav label="Navigation principale" heading={<TopNavHeading heading="De'Longhi LAN" />} />}>
-            <Head title="Pilotage" />
-            <Section variant="transparent" padding={6}>
-                <VStack gap={6}>
-                    <VStack gap={1}>
-                        <Heading level={1}>Pilotage</Heading>
-                        <Text color="secondary">
-                            Prototype en lecture seule. L'écoute dure cinq minutes et prend la place de l'application
-                            officielle ou d'un autre serveur.
-                        </Text>
-                    </VStack>
-                    {!branche && (
-                        <Banner
-                            status="warning"
-                            title="Liaison avec le serveur perdue : cet écran n'est plus à jour."
-                        />
-                    )}
-                    {vue.machines.map((m) => (
-                        <Machine key={m.id} machine={m} port={vue.port} recevoir={recevoir} />
-                    ))}
-                    <VStack gap={4}>
-                        <Heading level={2}>Journal</Heading>
-                        {journal.length ? (
-                            <Table data={journal} columns={colonnes} idKey="id" density="compact" />
-                        ) : (
-                            <EmptyState isCompact title="Journal vide" />
-                        )}
-                    </VStack>
-                </VStack>
-            </Section>
-        </AppShell>
+        <Cadre
+            titre="Pilotage"
+            branche={branche}
+            description="L'écoute dure cinq minutes et prend la place de l'application officielle ou d'un autre serveur."
+        >
+            {!vue.commandes && (
+                <Banner
+                    status="info"
+                    title="Lecture seule"
+                    description="Ce serveur refuse les préparations et les réglages tant que COFFEELINK_COMMANDES n'est pas activé."
+                />
+            )}
+            {vue.machines.map((m) => (
+                <Machine key={m.id} machine={m} port={vue.port} recevoir={recevoir} />
+            ))}
+            <VStack gap={4}>
+                <Heading level={2}>Journal</Heading>
+                {journal.length ? (
+                    <Table data={journal} columns={colonnes} idKey="id" density="compact" />
+                ) : (
+                    <EmptyState isCompact title="Journal vide" />
+                )}
+            </VStack>
+        </Cadre>
     );
 }

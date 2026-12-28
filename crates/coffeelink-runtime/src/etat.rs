@@ -52,6 +52,8 @@ pub struct Vue {
     pub journal: Vec<Ligne>,
     /// La première est celle par défaut.
     pub machines: Vec<VueMachine>,
+    /// Faux : le serveur refuse tout ce qui agirait sur une machine.
+    pub commandes: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

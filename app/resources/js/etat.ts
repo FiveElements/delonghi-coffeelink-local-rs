@@ -8,6 +8,8 @@ export interface Vue {
     port: number;
     journal: Ligne[];
     machines: VueMachine[];
+    /** Faux : le serveur refuse tout ce qui agirait sur une machine. */
+    commandes: boolean;
 }
 
 export interface VueMachine {
@@ -103,7 +105,7 @@ export function recaler(vue: Vue, ici: number): Vue {
 
 /** Appelle l'API pour une machine ; un refus devient une erreur, avec la phrase du serveur. */
 export async function appeler<T>(
-    chemin: 'ecoute' | 'stats',
+    chemin: string,
     machine: string,
     { corps, ...options }: Omit<RequestInit, 'body'> & { corps?: unknown } = {},
 ): Promise<T> {
