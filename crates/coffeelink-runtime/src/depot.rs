@@ -3,6 +3,8 @@
 //! Le runtime ne connaît pas la base : il dépose dans un canal, sans jamais attendre le disque sous
 //! le verrou d'une session.
 
+use coffeelink_core::grains::{Profil, Synchro};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Donnee {
     pub machine: String,
@@ -16,4 +18,10 @@ pub enum Contenu {
     /// Couples (identifiant, valeur) d'une même réponse : ils se rangent ensemble ou pas du tout.
     Statistiques(Vec<(u16, u32)>),
     Dsn(String),
+    /// Un profil de grains, et la propriété qui l'a porté.
+    Grain {
+        propriete: String,
+        profil: Profil,
+    },
+    SynchroGrains(Synchro),
 }

@@ -5,6 +5,7 @@ use serde_json::json;
 
 pub mod ecoute;
 pub mod etat;
+pub mod grains;
 pub mod statistiques;
 
 /// La machine visée ; celle par défaut si le paramètre manque.

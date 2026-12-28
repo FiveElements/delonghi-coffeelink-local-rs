@@ -3,8 +3,10 @@
 use std::ops::Deref;
 use std::sync::mpsc::Receiver;
 
+use coffeelink_runtime::protocole_grains::PROPRIETE_SYNC;
 use coffeelink_runtime::{Contenu, Donnee};
-use coffeelink_store::{Base, Result};
+use coffeelink_store::{Base, Objet, Profil, Propriete, Result};
+use serde_json::{Value, json};
 
 /// Enregistre dans son propre fil, l'un après l'autre : SQLite n'a qu'un écrivain, et Diesel bloque.
 ///
@@ -31,7 +33,26 @@ fn ranger(base: &Base, donnee: &Donnee) -> Result<()> {
             machine.enregistrer_statistiques(&releve, at)
         }
         Contenu::Dsn(dsn) => machine.definir_dsn(dsn, at),
+        // Les mêmes lignes que la version Node.js, qui doit pouvoir reprendre la base.
+        Contenu::Grain { propriete, profil } => {
+            let data = objet(json!({ "index": profil.index, "hex": profil.hex }))?;
+            let genre = Some("beanSystem".into());
+            machine.enregistrer_propriete(&Propriete { nom: propriete.clone(), at, genre, data })?;
+            let mut data = objet(serde_json::to_value(profil)?)?;
+            data.insert("at".into(), at.into());
+            machine.enregistrer_profil(&Profil { index: profil.index.into(), at, data })
+        }
+        Contenu::SynchroGrains(synchro) => machine.enregistrer_propriete(&Propriete {
+            nom: PROPRIETE_SYNC.into(),
+            at,
+            genre: Some("beanSync".into()),
+            data: objet(serde_json::to_value(synchro)?)?,
+        }),
     }
+}
+
+fn objet(valeur: Value) -> Result<Objet> {
+    Ok(serde_json::from_value(valeur)?)
 }
 
 #[cfg(test)]
