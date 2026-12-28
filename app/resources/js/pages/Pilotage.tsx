@@ -32,6 +32,7 @@ import {
     type Monitor,
     type Vue,
     type VueMachine,
+    raison,
 } from '../etat';
 import { Cadre, TELEPHONE } from '../Cadre';
 
@@ -42,15 +43,16 @@ const detail = (l: Ligne) => (l.repetitions > 1 ? `${l.resume} (×${l.repetition
 /** Utile seulement quand il y a de quoi confondre. */
 const COLONNE_MACHINE = { key: 'qui', header: 'Machine', width: pixel(128) };
 
+const COLONNE_HEURE = {
+    key: 'at',
+    header: 'Heure',
+    width: pixel(88),
+    renderCell: (l: Ligne) => (
+        <Timestamp value={new Date(l.at).toISOString()} format="system_time" hasTooltip={false} />
+    ),
+};
 const COLONNES = [
-    {
-        key: 'at',
-        header: 'Heure',
-        width: pixel(88),
-        renderCell: (l: Ligne) => (
-            <Timestamp value={new Date(l.at).toISOString()} format="system_time" hasTooltip={false} />
-        ),
-    },
+    COLONNE_HEURE,
     { key: 'sens', header: 'Sens', width: pixel(88), renderCell: (l: Ligne) => SENS[l.sens] },
     { key: 'sujet', header: 'Sujet', width: pixel(112) },
     {
@@ -63,7 +65,7 @@ const COLONNES = [
 
 /** Sur un téléphone, le détail passe sous le reste : rien à faire défiler de côté. */
 const colonnesTelephone = (plusieurs: boolean) => [
-    COLONNES[0],
+    COLONNE_HEURE,
     {
         key: 'resume',
         header: 'Échange',
@@ -135,7 +137,7 @@ function Machine({ machine, port, recevoir }: { machine: VueMachine; port: numbe
         try {
             recevoir(await appeler<Vue>('ecoute', machine.id, { method: ecoute ? 'DELETE' : 'POST' }));
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         } finally {
             setEnvoi(false);
         }
@@ -189,7 +191,7 @@ export default function Pilotage({ vue: initiale }: { vue: Vue }) {
     const journal = useMemo(() => journalCommun(vue), [vue]);
     const plusieurs = vue.machines.length > 1;
     const telephone = useMediaQuery(TELEPHONE);
-    const colonnes = plusieurs ? [COLONNES[0], COLONNE_MACHINE, ...COLONNES.slice(1)] : COLONNES;
+    const colonnes = plusieurs ? [COLONNE_HEURE, COLONNE_MACHINE, ...COLONNES.slice(1)] : COLONNES;
 
     return (
         <Cadre

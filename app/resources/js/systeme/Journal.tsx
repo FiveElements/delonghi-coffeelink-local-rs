@@ -16,22 +16,28 @@ import { ScrollText, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { TELEPHONE } from '../Cadre';
-import { appeler, journalCommun, type Ligne, type Vue } from '../etat';
+import { appeler, journalCommun, raison, type Ligne, type Vue } from '../etat';
 import { filtrer, type Sens } from './donnees';
 
 const SENS = { entrant: 'Reçu', sortant: 'Envoyé', systeme: 'Serveur' } as const;
 
-const OPTIONS = [{ value: 'tous', label: 'Tous' }, ...Object.entries(SENS).map(([value, label]) => ({ value, label }))];
+const OPTIONS: { value: Sens; label: string }[] = [
+    { value: 'tous', label: 'Tous' },
+    { value: 'entrant', label: SENS.entrant },
+    { value: 'sortant', label: SENS.sortant },
+    { value: 'systeme', label: SENS.systeme },
+];
 
 const detail = (l: Ligne) => (l.repetitions > 1 ? `${l.resume} (×${l.repetitions})` : l.resume);
 
+const COLONNE_HEURE = {
+    key: 'at',
+    header: 'Heure',
+    width: pixel(88),
+    renderCell: (l: Ligne) => <Timestamp value={l.at} format="system_time" hasTooltip={false} />,
+};
 const COLONNES = [
-    {
-        key: 'at',
-        header: 'Heure',
-        width: pixel(88),
-        renderCell: (l: Ligne) => <Timestamp value={l.at} format="system_time" hasTooltip={false} />,
-    },
+    COLONNE_HEURE,
     { key: 'sens', header: 'Sens', width: pixel(80), renderCell: (l: Ligne) => SENS[l.sens] },
     { key: 'qui', header: 'Origine', width: pixel(112) },
     { key: 'sujet', header: 'Sujet', width: pixel(104) },
@@ -45,7 +51,7 @@ const COLONNES = [
 
 /** Sur un téléphone, le détail passe sous le reste : rien à faire défiler de côté. */
 const COLONNES_TELEPHONE = [
-    COLONNES[0],
+    COLONNE_HEURE,
     {
         key: 'resume',
         header: 'Échange',
@@ -77,7 +83,7 @@ export function Journal({ vue }: { vue: Vue }) {
         try {
             await appeler('journal?source=machine', vue.machines[0]?.id ?? '', { method: 'DELETE' });
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         } finally {
             setEnvoi(false);
             setConfirme(false);
@@ -99,7 +105,12 @@ export function Journal({ vue }: { vue: Vue }) {
             </HStack>
             {echec && <Banner status="error" title="Journal non vidé" description={echec} />}
             <HStack gap={3} vAlign="end" wrap="wrap">
-                <Selector label="Sens" options={OPTIONS} value={sens} onChange={(v) => v && setSens(v as Sens)} />
+                <Selector
+                    label="Sens"
+                    options={OPTIONS}
+                    value={sens}
+                    onChange={(v) => setSens(OPTIONS.find((o) => o.value === v)?.value ?? 'tous')}
+                />
                 <TextInput
                     type="search"
                     label="Rechercher"

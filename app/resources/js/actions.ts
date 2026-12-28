@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { appeler } from './etat';
+import { appeler, raison } from './etat';
 
 /** Ce qui sera fait si l'utilisateur confirme. */
 export interface Demande {
@@ -22,13 +22,14 @@ export function useActions(machine: string) {
         try {
             await action();
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         } finally {
             setEnvoi(false);
             demander(null);
         }
     }
-    const poster = (chemin: string, corps: object = {}) => appeler(chemin, machine, { method: 'POST', corps });
+    const poster = <T = unknown>(chemin: string, corps: object = {}) =>
+        appeler<T>(chemin, machine, { method: 'POST', corps });
     return { demande, demander, envoi, echec, agir, poster };
 }
 

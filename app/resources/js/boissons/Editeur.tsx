@@ -27,6 +27,7 @@ import {
     type Borne,
     type Reglage,
 } from '../boissons';
+import { raison } from '../etat';
 
 function Curseur({ borne, valeur, onChange }: { borne: Borne; valeur: number; onChange: (v: number) => void }) {
     const { min, max, unit } = borne;
@@ -116,9 +117,11 @@ export function Editeur({
 
     const ingredientDe = (id: number) => INGREDIENTS.find((i) => i.quantite === id || i.options.some((o) => o === id));
     const estRetire = (id: number) => absents.includes(ingredientDe(id)?.quantite ?? -1);
-    const reglages = toutes.map(({ id }) => ({
-        id,
-        value: (estRetire(id) ? valeurAbsente(boisson, id) : undefined) ?? valeurs[id],
+    // La machine a pu donner une borne de plus depuis l'ouverture.
+    const valeur = (b: Borne) => valeurs[b.id] ?? valeurDepart(boisson, b);
+    const reglages = toutes.map((b) => ({
+        id: b.id,
+        value: (estRetire(b.id) ? valeurAbsente(boisson, b.id) : undefined) ?? valeur(b),
     }));
     // Une valeur unique n'est pas un choix : elle part quand même avec les autres.
     const reglables = toutes.filter((b) => b.max > b.min && !estRetire(b.id));
@@ -131,7 +134,7 @@ export function Editeur({
         <Curseur
             key={b.id}
             borne={b}
-            valeur={valeurs[b.id]}
+            valeur={valeur(b)}
             onChange={(v) => setValeurs((avant) => ({ ...avant, [b.id]: v }))}
         />
     );
@@ -142,7 +145,7 @@ export function Editeur({
         try {
             await onEnregistrer?.(nom.trim(), reglages);
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         } finally {
             setEnvoi(false);
         }

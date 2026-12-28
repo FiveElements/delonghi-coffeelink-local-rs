@@ -6,7 +6,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useState } from 'react';
 
-import { appeler } from '../etat';
+import { appeler, raison } from '../etat';
 import { Choix } from './Choix';
 import { LIBELLES, nomGrain, REGLAGES, type Grain, type Mesure, type Reglages } from './donnees';
 import { Fenetre } from './Fenetre';
@@ -62,7 +62,7 @@ export function Affinage({ machine, grain, mesure, onFermer, onReprendre }: Prop
             setProposition(await appeler<Proposition>('beanadapt/simulate', machine, { method: 'POST', corps }));
             setEtape(3);
         } catch (e) {
-            setErreur((e as Error).message);
+            setErreur(raison(e));
         }
     }
     const correct = ecoulement >= 10 && ecoulement < 20;

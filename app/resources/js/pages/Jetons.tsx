@@ -16,7 +16,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Cadre } from '../Cadre';
-import { appeler, useEtat, type Vue } from '../etat';
+import { appeler, useEtat, raison, type Vue } from '../etat';
 import {
     choisirNatures,
     commandeClaude,
@@ -59,7 +59,7 @@ function Creation({ jetons, onCree }: { jetons: Jetons; onCree: (jeton: JetonCre
             setPortees([]);
             setEssaye(false);
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         } finally {
             setEnvoi(false);
         }
@@ -212,9 +212,10 @@ export default function PageJetons({ vue: initiale }: { vue: Vue }) {
             setJetons(await appeler<Jetons>('mcp-tokens', null));
             setEchec(null);
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         }
     }, []);
+    // oxlint-disable-next-line react/set-state-in-effect -- `relire` n'écrit l'état qu'après la réponse
     useEffect(() => void relire(), [relire]);
 
     async function revoquer(jeton: Jeton) {
@@ -223,7 +224,7 @@ export default function PageJetons({ vue: initiale }: { vue: Vue }) {
         try {
             await appeler(`mcp-tokens/${jeton.id}`, null, { method: 'DELETE' });
         } catch (e) {
-            refus = (e as Error).message;
+            refus = raison(e);
         }
         await relire();
         if (refus) setEchec(refus);

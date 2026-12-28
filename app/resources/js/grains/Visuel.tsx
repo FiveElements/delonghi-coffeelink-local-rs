@@ -29,7 +29,7 @@ const initiales = (nom: string) =>
         .split(/\s+/)
         .filter(Boolean)
         .slice(0, 2)
-        .map((mot) => Array.from(mot)[0].toUpperCase())
+        .map((mot) => (Array.from(mot)[0] ?? '').toUpperCase())
         .join('') || '?';
 
 interface Props {
@@ -45,7 +45,7 @@ export function Visuel({ nom, photo, torrefaction }: Props) {
         { src: photo, alt: `Paquet de ${nom}` },
         {
             src: torrefaction && `/grains/torrefaction-${torrefaction}.png`,
-            alt: torrefaction ? `Torréfaction ${TORREFACTIONS[torrefaction - 1].toLowerCase()}` : '',
+            alt: torrefaction ? `Torréfaction ${(TORREFACTIONS[torrefaction - 1] ?? 'inconnue').toLowerCase()}` : '',
         },
     ];
     const choisie = sources.find(({ src }) => src && !illisibles.includes(src));

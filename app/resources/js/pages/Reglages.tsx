@@ -145,7 +145,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
     const blocage = interdit ?? (occupe ? "Un réglage est en cours d'écriture ou de lecture." : null);
 
     async function ecrire(corps: object) {
-        const envoi = (await poster('settings/write', corps)) as Envoi;
+        const envoi = await poster<Envoi>('settings/write', corps);
         setEnvois((avant) => ({ ...avant, [envoi.addr]: envoi }));
         setEcritures((n) => n + 1);
     }

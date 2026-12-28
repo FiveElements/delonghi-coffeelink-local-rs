@@ -127,7 +127,7 @@ interface Props {
 
 /** Ce que toutes les pages ont en commun. */
 export function Cadre({ titre, description, branche, children }: Props) {
-    const chemin = usePage().url.split('?')[0];
+    const chemin = usePage().url.replace(/\?.*$/, '');
     const aLaMain = useMediaQuery(A_LA_MAIN);
     const telephone = useMediaQuery(TELEPHONE);
     const [menu, setMenu] = useState(false);
@@ -136,9 +136,9 @@ export function Cadre({ titre, description, branche, children }: Props) {
             header={<SideNavHeading heading="De'Longhi LAN" icon={<NavIcon icon={<Icon icon={Coffee} />} />} />}
             footer={<ChoixApparence />}
         >
-            {PAGES.map(({ titre, entrees }) => (
-                <SideNavSection key={titre} title={titre}>
-                    {entrees.map((p) => (
+            {PAGES.map((section) => (
+                <SideNavSection key={section.titre} title={section.titre}>
+                    {section.entrees.map((p) => (
                         <SideNavItem key={p.href} {...p} as={Lien} isSelected={p.href === chemin} />
                     ))}
                 </SideNavSection>

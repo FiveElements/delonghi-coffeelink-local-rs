@@ -17,7 +17,7 @@ import { useState } from 'react';
 
 import { Cadre } from '../Cadre';
 import { ChoixMachine } from '../ChoixMachine';
-import { appeler, useEtat, type Vue, type VueMachine } from '../etat';
+import { appeler, useEtat, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
 import { Affiche } from '../grains/Affiche';
 import { Affinage } from '../grains/Affinage';
@@ -90,7 +90,7 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
         try {
             await geste();
         } catch (e) {
-            setErreur((e as Error).message);
+            setErreur(raison(e));
         }
     }
     async function confirmer({ agir }: Confirmation) {

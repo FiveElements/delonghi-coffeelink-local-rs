@@ -11,7 +11,7 @@ test('le cadrage garde le rapport et reste dans la photo', () => {
         [3000, 4000],
         [300, 340],
         [10, 2000],
-    ]) {
+    ] as const) {
         for (const zoom of [1, 2.5, 4]) {
             for (const x of [0, 0.5, 1]) {
                 const z = zone(l, h, { zoom, x, y: 1 - x });

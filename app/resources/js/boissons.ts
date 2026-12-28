@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { AGE_PROGRESSION, appeler, type Monitor, type Tache, type VueMachine } from './etat';
+import { AGE_PROGRESSION, appeler, raison, type Monitor, type Tache, type VueMachine } from './etat';
 import images from './images-boissons.json';
 
 /** Un paramètre de recette ; les bornes viennent d'une lecture, la valeur de l'autre. */
@@ -97,7 +97,8 @@ export function bornes(b: Boisson): Borne[] {
     const lues = b.bounds.params;
     return b.ingredients.flatMap((id) => {
         const p = lues.find((l) => l.id === id);
-        return p?.min !== undefined && p.def !== undefined && p.max !== undefined ? [p as Borne] : [];
+        if (p?.min === undefined || p.def === undefined || p.max === undefined) return [];
+        return [{ ...p, min: p.min, def: p.def, max: p.max }];
     });
 }
 
@@ -258,7 +259,7 @@ export function useLecture<T>(chemin: string, machine: string, version: number |
                 setLue({ chemin, donnees });
                 setErreur(null);
             } catch (e) {
-                if (!abandon.signal.aborted) setErreur((e as Error).message);
+                if (!abandon.signal.aborted) setErreur(raison(e));
             }
         };
         const minuteur = setTimeout(() => void lire(), jamais ? 0 : REGROUPEMENT);

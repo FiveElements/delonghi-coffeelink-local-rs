@@ -68,6 +68,6 @@ export function deplacer<T>(liste: T[], i: number, pas: -1 | 1): T[] {
     const j = i + pas;
     if (j < 0 || j >= liste.length) return liste;
     const suite = [...liste];
-    [suite[i], suite[j]] = [suite[j], suite[i]];
+    suite.splice(j, 0, ...suite.splice(i, 1));
     return suite;
 }

@@ -69,9 +69,9 @@ describe('réglages', () => {
 
     it("omet un réglage que ni le profil ni l'usine ne donnent", () => {
         const b = boisson();
-        b.bounds!.params[1].def = 0;
+        b.bounds!.params[1]!.def = 0;
         expect(reglagesDirects(b).reglages).toEqual([{ id: 1, value: 40 }]);
-        expect(valeurDepart(b, bornes(b)[1])).toBe(1);
+        expect(valeurDepart(b, bornes(b)[1]!)).toBe(1);
     });
 
     it('ne règle rien sur des bornes douteuses', () => {

@@ -3,7 +3,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useState } from 'react';
 
-import { appeler } from '../etat';
+import { appeler, raison } from '../etat';
 import { Choix } from './Choix';
 import { decrire, TORREFACTIONS, type Brouillon, type Reglages, type Tableau } from './donnees';
 import { Fenetre } from './Fenetre';
@@ -39,7 +39,7 @@ export function Creation({ machine, bornes, onFermer, onCreer }: Props) {
         try {
             await geste();
         } catch (e) {
-            setErreur((e as Error).message);
+            setErreur(raison(e));
         }
     }
     const composer = () =>

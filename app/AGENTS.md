@@ -49,6 +49,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 
 - Tests : `cargo test --workspace` ; lint : `cargo clippy --workspace --all-targets` ; format : `cargo fmt`
 - Interface (dans `app/`) : `npm run types:check`, `npm run check`, `npm run test`, `npm run build`
+  — TypeScript 7 strict (`tsconfig.json`) et oxlint typé (bloc `lint` de `vite.config.ts`) : aucun avertissement
+  toléré ; une exception se justifie sur sa ligne (`oxlint-disable-next-line règle -- raison`)
 - Astryx (dans `app/`) : `npm run astryx -- <commande>`
 
 ## Conventions

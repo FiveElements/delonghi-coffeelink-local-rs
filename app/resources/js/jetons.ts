@@ -38,7 +38,8 @@ export const libelleCategorie = (categorie: string) => CATEGORIES[categorie] ?? 
 export function libellePortees(portees: string[]): string {
     const natures = new Map<string, string[]>();
     for (const portee of portees) {
-        const [categorie, nature] = portee.split(':');
+        // Une portée inattendue s'affiche : un droit ne se cache pas.
+        const [categorie = portee, nature = '?'] = portee.split(':');
         natures.set(categorie, [...(natures.get(categorie) ?? []), nature]);
     }
     return [...natures].map(([c, n]) => `${libelleCategorie(c)} (${n.join(', ')})`).join(', ') || 'Aucune';

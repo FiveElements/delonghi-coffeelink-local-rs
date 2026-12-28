@@ -129,9 +129,15 @@ export async function appeler<T>(
     } catch (cause) {
         throw new Error('Le serveur ne répond pas.', { cause });
     }
+    // Le serveur est le nôtre : sa réponse est crue sur parole, ici et dans `suivre` seulement.
+    /* oxlint-disable typescript/no-unsafe-type-assertion */
     if (!reponse.ok) throw new Error((rendu as { error?: string }).error ?? `Le serveur a refusé (${reponse.status}).`);
     return rendu as T;
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
 }
+
+/** La phrase à montrer pour ce qui a été levé : n'importe quoi peut l'être. */
+export const raison = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export function nomMachine(m: VueMachine): string {
     return m.label || (m.id === 'm1' ? 'Machine' : `Machine ${m.id}`);
@@ -141,7 +147,7 @@ export function nomMachine(m: VueMachine): string {
 export function journalCommun(vue: Vue): (Ligne & { qui: string })[] {
     const deMachines = vue.machines.flatMap((m) => m.journal.map((l) => ({ ...l, qui: nomMachine(m) })));
     const duPort = vue.journal.map((l) => ({ ...l, qui: 'Serveur' }));
-    return [...deMachines, ...duPort].sort((a, b) => b.at - a.at || b.id - a.id);
+    return [...deMachines, ...duPort].toSorted((a, b) => b.at - a.at || b.id - a.id);
 }
 
 const REPRISE_MIN = 1_000;
@@ -167,6 +173,7 @@ export function suivre(recevoir: (vue: Vue) => void, brancher: (branche: boolean
         fermer();
         const source = new EventSource('/api/events');
         flux = source;
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- voir `appeler`
         source.addEventListener('etat', (e: MessageEvent<string>) => recevoir(JSON.parse(e.data) as Vue));
         source.addEventListener('open', () => {
             delai = REPRISE_MIN;

@@ -74,7 +74,7 @@ export function Photo({ valeur, enregistree, onChange }: Props) {
                     label="Photo du paquet"
                     accept="image/*"
                     value={fichier}
-                    onChange={(f) => void choisir(f as globalThis.File | null)}
+                    onChange={(f) => void choisir(Array.isArray(f) ? (f[0] ?? null) : f)}
                     placeholder={visible ? 'Changer la photo' : 'Choisir une photo'}
                     status={erreur ? { type: 'error', message: erreur } : undefined}
                     width="100%"

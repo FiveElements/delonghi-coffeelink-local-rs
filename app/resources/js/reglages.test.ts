@@ -33,7 +33,7 @@ it('ne propose que ce que le modèle déclare', () => {
         reglage({ addr: 64, label: 'Autres', bits: [chauffe] }),
     ]);
     expect(proposes.map((r) => r.addr)).toEqual([62, 63]);
-    expect(proposes[1].bits).toEqual([option]);
+    expect(proposes[1]!.bits).toEqual([option]);
     expect(absents).toEqual(["Dureté de l'eau", 'Chauffe-tasses', 'Chauffe-tasses']);
 });
 

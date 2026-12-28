@@ -17,7 +17,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { Cadre } from '../Cadre';
 import { ChoixMachine } from '../ChoixMachine';
-import { appeler, libelleEtat, useEtat, type Vue, type VueMachine } from '../etat';
+import { appeler, libelleEtat, useEtat, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
 import { hexa, nomsSaisis, type EtatSommes, type Systeme as Fiche } from '../systeme/donnees';
 import { Journal } from '../systeme/Journal';
@@ -49,8 +49,8 @@ function useFiche(machine: VueMachine) {
                     setFiche({ systeme, sommes });
                     setErreur(null);
                 },
-                (e: Error) => {
-                    if (!abandon.signal.aborted) setErreur(e.message);
+                (e: unknown) => {
+                    if (!abandon.signal.aborted) setErreur(raison(e));
                 },
             )
             .finally(() => {
@@ -138,7 +138,7 @@ function Machine({ machine }: { machine: VueMachine }) {
         try {
             await appeler(chemin, machine.id, { method: 'POST', corps });
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         } finally {
             setEnvoi(false);
         }
@@ -347,8 +347,8 @@ function Machine({ machine }: { machine: VueMachine }) {
                         champs={[
                             ['Micrologiciel', deviceSheet.firmware.sw_version],
                             ['SDK', deviceSheet.firmware.sdk],
-                            ['Module', String(deviceSheet.hardware.model)],
-                            ['Plateforme', String(deviceSheet.hardware.platform)],
+                            ['Module', String(deviceSheet.hardware['model'])],
+                            ['Plateforme', String(deviceSheet.hardware['platform'])],
                         ]}
                     />
                 </Bloc>

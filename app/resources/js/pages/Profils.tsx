@@ -66,10 +66,10 @@ interface PropsBoisson {
 
 /** Remplace les réglages qu'une boisson garde dans un profil. */
 function ReglagesDeBoisson({ machine, profils, interdit, actions }: PropsBoisson) {
-    const [numero, setNumero] = useState(profils[0].id);
+    const [numero, setNumero] = useState(profils[0]?.id ?? 1);
     const [edition, setEdition] = useState<Boisson | null>(null);
     const catalogue = useLecture<Catalogue>(`beverages?profile=${numero}`, machine.id, machine.enregistrements);
-    const profil = profils.find((p) => p.id === numero) ?? profils[0];
+    const profil = profils.find((p) => p.id === numero) ?? { id: numero, name: null };
     const reglables = catalogue.donnees?.beverages.filter((b) => bornes(b).length) ?? [];
 
     function ecrire(boisson: Boisson, params: Reglage[]) {
@@ -153,9 +153,9 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
         });
     }
 
-    function renommer({ kind, index, quoi, nom: ancien }: Nomme, name: string, icon: number) {
+    function renommer({ kind, index, quoi: objet, nom: ancien }: Nomme, name: string, icon: number) {
         demander({
-            titre: `Renommer « ${ancien || quoi} » en « ${name} » ?`,
+            titre: `Renommer « ${ancien || objet} » en « ${name} » ?`,
             description: PERSISTANT,
             action: 'Renommer',
             confirmer: async () => {

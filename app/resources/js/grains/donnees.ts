@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { appeler, type File, type Tache } from '../etat';
+import { appeler, raison, type File, type Tache } from '../etat';
 
 export interface Reglages {
     grinder: number;
@@ -70,7 +70,7 @@ export const LIBELLES: Record<keyof Reglages, string> = {
     temperature: 'Température',
     aroma: 'Arôme',
 };
-export const REGLAGES = Object.keys(LIBELLES) as (keyof Reglages)[];
+export const REGLAGES = ['grinder', 'temperature', 'aroma'] as const satisfies (keyof Reglages)[];
 
 export const TORREFACTIONS = ['Claire', 'Moyenne', 'Foncée', 'Très foncée'];
 
@@ -125,8 +125,8 @@ export function useGrains(machine: string, version: number) {
                 setTableau(t);
                 setErreur(null);
             },
-            (e: Error) => {
-                if (!abandon.signal.aborted) setErreur(e.message);
+            (e: unknown) => {
+                if (!abandon.signal.aborted) setErreur(raison(e));
             },
         );
         return () => abandon.abort();

@@ -14,7 +14,7 @@ import { useState } from 'react';
 
 import { useLecture } from '../boissons';
 import { Cadre } from '../Cadre';
-import { appeler, useEtat, type Vue, type VueMachine } from '../etat';
+import { appeler, useEtat, raison, type Vue, type VueMachine } from '../etat';
 import { retenirMachine, useMachineChoisie } from '../machine';
 import { Configuration, type Compte } from '../machines/Configuration';
 import {
@@ -212,7 +212,7 @@ export default function Machines({ vue: initiale }: { vue: Vue }) {
             setRapport(await action());
             return true;
         } catch (e) {
-            setRapport({ status: 'error', title: 'Action refusée', description: (e as Error).message });
+            setRapport({ status: 'error', title: 'Action refusée', description: raison(e) });
             return false;
         } finally {
             setOccupe(false);

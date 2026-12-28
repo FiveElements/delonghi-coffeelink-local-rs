@@ -1,17 +1,17 @@
 import type { Statistiques } from '../compteurs';
 
 /** Un compteur numéroté dont le sens est établi. */
-export interface Connu {
+export type Connu = {
     id: number;
     key: string;
     raw: number;
     value: number;
     unit: string | null;
     at: number;
-}
+};
 
 /** Un compteur que la machine publie sous un nom. */
-export interface Nomme {
+export type Nomme = {
     prop: string;
     key: string | null;
     label: string | null;
@@ -25,14 +25,14 @@ export interface Nomme {
     unit: string | null;
     breakdown: Record<string, unknown> | null;
     at: number;
-}
+};
 
-export interface Mot {
+export type Mot = {
     id: number;
     value: number;
     key: string | null;
     unit: string | null;
-}
+};
 
 /** Réponse complète de `GET /api/stats`. */
 export interface Releve extends Statistiques {
@@ -99,8 +99,11 @@ export interface Categorie {
  */
 export function repartir(stats: Record<string, number>): { categories: Categorie[]; total: number; partiel: boolean } {
     // Certains modèles répartissent une même catégorie sur deux compteurs.
-    const somme = (id: number, second?: number) =>
-        id in stats ? stats[id] + (second === undefined ? 0 : Math.max(0, stats[second] ?? 0)) : null;
+    const somme = (id: number, second?: number) => {
+        const premier = stats[id];
+        if (premier === undefined) return null;
+        return premier + (second === undefined ? 0 : Math.max(0, stats[second] ?? 0));
+    };
     const lues = [
         { cle: 'beverageBlack', valeur: somme(3000, 3077) },
         { cle: 'beverageHotMilk', valeur: somme(3001, 3003) },
@@ -123,7 +126,7 @@ export function inconnus({ stats, known }: Pick<Releve, 'stats' | 'known'>): { i
     return Object.entries(stats)
         .map(([id, valeur]) => ({ id: Number(id), valeur }))
         .filter(({ id }) => !connus.has(id))
-        .sort((a, b) => a.id - b.id);
+        .toSorted((a, b) => a.id - b.id);
 }
 
 /**

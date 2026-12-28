@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { appeler } from './etat';
+import { appeler, raison } from './etat';
+import type { Releve } from './statistiques/donnees';
 
 /** Réponse de `GET /api/stats`. */
 export interface Statistiques {
@@ -10,19 +11,19 @@ export interface Statistiques {
 }
 
 /** Les compteurs enregistrés d'une machine, relus chaque fois que `version` change. */
-export function useStatistiques<T extends Statistiques = Statistiques>(machine: string, version: number) {
-    const [statistiques, setStatistiques] = useState<T | null>(null);
+export function useStatistiques(machine: string, version: number) {
+    const [statistiques, setStatistiques] = useState<Releve | null>(null);
     const [erreur, setErreur] = useState<string | null>(null);
     useEffect(() => {
         const abandon = new AbortController();
-        appeler<T>('stats', machine, { signal: abandon.signal }).then(
+        appeler<Releve>('stats', machine, { signal: abandon.signal }).then(
             (s) => {
                 if (abandon.signal.aborted) return;
                 setStatistiques(s);
                 setErreur(null);
             },
-            (e: Error) => {
-                if (!abandon.signal.aborted) setErreur(e.message);
+            (e: unknown) => {
+                if (!abandon.signal.aborted) setErreur(raison(e));
             },
         );
         return () => abandon.abort();

@@ -46,14 +46,14 @@ const VUE: Vue = {
 test("une horloge décalée ne change ni la durée restante ni l'âge d'un événement", () => {
     for (const ici of [1_000_000, 1_900_000, 400_000]) {
         const vue = recaler(VUE, ici);
-        expect(ici - vue.journal[0].at).toBe(5_000);
+        expect(ici - vue.journal[0]!.at).toBe(5_000);
         for (const machine of vue.machines) {
             expect(machine.ecouteJusqua! - ici).toBe(300_000);
             expect(ici - machine.dernierContact!).toBe(10_000);
             expect(machine.sessionDepuis).toBeNull();
             expect(ici - machine.file.encours!.demarreA!).toBe(4_000);
-            expect(ici - machine.file.attente[0].creeA).toBe(5_000);
-            expect(machine.file.attente[0].finiA).toBeNull();
+            expect(ici - machine.file.attente[0]!.creeA).toBe(5_000);
+            expect(machine.file.attente[0]!.finiA).toBeNull();
         }
     }
 });
@@ -100,20 +100,20 @@ afterEach(() => {
 
 test('un flux refusé est rouvert, de plus en plus tard ; une simple coupure est laissée au navigateur', () => {
     const arreter = suivre(vi.fn(), vi.fn());
-    FauxFlux.ouverts[0].echouer(0);
+    FauxFlux.ouverts[0]!.echouer(0);
     vi.advanceTimersByTime(60_000);
     expect(FauxFlux.ouverts).toHaveLength(1);
 
-    FauxFlux.ouverts[0].echouer(2);
+    FauxFlux.ouverts[0]!.echouer(2);
     vi.advanceTimersByTime(1_000);
     expect(FauxFlux.ouverts).toHaveLength(2);
-    FauxFlux.ouverts[1].echouer(2);
+    FauxFlux.ouverts[1]!.echouer(2);
     vi.advanceTimersByTime(1_000);
     expect(FauxFlux.ouverts).toHaveLength(2);
     vi.advanceTimersByTime(1_000);
     expect(FauxFlux.ouverts).toHaveLength(3);
 
-    FauxFlux.ouverts[2].echouer(2);
+    FauxFlux.ouverts[2]!.echouer(2);
     arreter();
     vi.advanceTimersByTime(60_000);
     expect(FauxFlux.ouverts).toHaveLength(3);
@@ -123,7 +123,7 @@ test('un onglet masqué ferme son flux et le rouvre à son retour', () => {
     const arreter = suivre(vi.fn(), vi.fn());
     page.hidden = true;
     page.dispatchEvent(new Event('visibilitychange'));
-    expect(FauxFlux.ouverts[0].readyState).toBe(2);
+    expect(FauxFlux.ouverts[0]!.readyState).toBe(2);
     page.hidden = false;
     page.dispatchEvent(new Event('visibilitychange'));
     expect(FauxFlux.ouverts).toHaveLength(2);

@@ -4,16 +4,28 @@
         "module": "ESNext",
         "moduleResolution": "bundler",
         "jsx": "react-jsx",
-        "strict": true,
         "noEmit": true,
-        "isolatedModules": true,
-        "esModuleInterop": true,
         "skipLibCheck": true,
-        "forceConsistentCasingInFileNames": true,
         "types": ["vite/client", "node"],
         "paths": {
             "@/*": ["./resources/js/*"]
-        }
+        },
+
+        // Avec `strict`, tout ce qu'il ne couvre pas. Sauf `exactOptionalPropertyTypes` : les composants
+        // Astryx déclarent `tooltip?: string` mais acceptent `undefined`.
+        "strict": true,
+        "allowUnreachableCode": false,
+        "allowUnusedLabels": false,
+        "erasableSyntaxOnly": true,
+        "noFallthroughCasesInSwitch": true,
+        "noImplicitOverride": true,
+        "noImplicitReturns": true,
+        "noPropertyAccessFromIndexSignature": true,
+        "noUncheckedIndexedAccess": true,
+        "noUncheckedSideEffectImports": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "verbatimModuleSyntax": true
     },
-    "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "vite.config.ts"]
+    "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "resources/theme/*.ts", "vite.config.ts"]
 }

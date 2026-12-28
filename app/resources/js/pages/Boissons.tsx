@@ -36,7 +36,7 @@ import { Suivi } from '../boissons/Suivi';
 import { Cadre } from '../Cadre';
 import { ChoixMachine } from '../ChoixMachine';
 import { confirmationRequise, type Geste } from '../confirmations';
-import { appeler, useEtat, useMaintenant, type Vue, type VueMachine } from '../etat';
+import { appeler, useEtat, useMaintenant, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
 
 /** Le suivi et son arrêt restent sous les yeux quand on parcourt les boissons. */
@@ -226,7 +226,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
             await action();
             return true;
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
             return false;
         } finally {
             setEnvoi(false);
@@ -340,8 +340,8 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
         setOnglet('recettes');
     }
 
-    async function confirmer({ confirmer }: Demande) {
-        const acceptee = await agir(confirmer);
+    async function confirmer(d: Demande) {
+        const acceptee = await agir(d.confirmer);
         setDemande(null);
         if (acceptee) setEdition(null);
     }

@@ -18,7 +18,7 @@ import { useState, type ReactNode } from 'react';
 import { Cadre, TELEPHONE } from '../Cadre';
 import { ChoixMachine } from '../ChoixMachine';
 import { useStatistiques } from '../compteurs';
-import { appeler, useEtat, type Vue, type VueMachine } from '../etat';
+import { appeler, useEtat, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
 import { Copier } from '../statistiques/Copier';
 import {
@@ -41,6 +41,13 @@ const HAUTEUR_BLOC = 160;
 
 type Ligne<T> = T & Record<string, unknown>;
 
+const COLONNE_VALEUR = {
+    key: 'value',
+    header: 'Valeur',
+    width: pixel(96),
+    align: 'end' as const,
+    renderCell: (c: Ligne<Connu>) => avecUnite(c.value, c.unit),
+};
 const COLONNES_CONNUS = [
     {
         key: 'key',
@@ -49,13 +56,7 @@ const COLONNES_CONNUS = [
         renderCell: (c: Ligne<Connu>) => libelle(c.key),
     },
     { key: 'id', header: 'Id', width: pixel(64), align: 'end' as const },
-    {
-        key: 'value',
-        header: 'Valeur',
-        width: pixel(96),
-        align: 'end' as const,
-        renderCell: (c: Ligne<Connu>) => avecUnite(c.value, c.unit),
-    },
+    COLONNE_VALEUR,
     { key: 'at', header: 'Relevé', width: pixel(104), renderCell: (c: Ligne<Connu>) => instant(c.at) },
 ];
 
@@ -74,7 +75,7 @@ const COLONNES_CONNUS_TELEPHONE = [
             </VStack>
         ),
     },
-    COLONNES_CONNUS[2],
+    COLONNE_VALEUR,
 ];
 
 const COLONNES_INCONNUS = [
@@ -88,30 +89,28 @@ const COLONNES_INCONNUS = [
     },
 ];
 
-const COLONNES_MOTS = [
-    { key: 'id', header: 'Id', width: pixel(64) },
-    {
-        key: 'key',
-        header: 'Sens',
-        width: proportional(1, { minWidth: 140 }),
-        renderCell: (m: Ligne<Mot>) => (m.key ? libelle(m.key) : 'Inconnu'),
-    },
-    {
-        key: 'value',
-        header: 'Valeur',
-        width: pixel(128),
-        align: 'end' as const,
-        renderCell: (m: Ligne<Mot>) => avecUnite(m.value, m.unit),
-    },
-];
+const COLONNE_MOT_SENS = {
+    key: 'key',
+    header: 'Sens',
+    width: proportional(1, { minWidth: 140 }),
+    renderCell: (m: Ligne<Mot>) => (m.key ? libelle(m.key) : 'Inconnu'),
+};
+const COLONNE_MOT_VALEUR = {
+    key: 'value',
+    header: 'Valeur',
+    width: pixel(128),
+    align: 'end' as const,
+    renderCell: (m: Ligne<Mot>) => avecUnite(m.value, m.unit),
+};
+const COLONNES_MOTS = [{ key: 'id', header: 'Id', width: pixel(64) }, COLONNE_MOT_SENS, COLONNE_MOT_VALEUR];
 
 const COLONNES_MOTS_TELEPHONE = [
     {
-        ...COLONNES_MOTS[1],
+        ...COLONNE_MOT_SENS,
         width: proportional(1),
         renderCell: (m: Ligne<Mot>) => `${m.id} · ${m.key ? libelle(m.key) : 'sens inconnu'}`,
     },
-    { ...COLONNES_MOTS[2], width: pixel(104) },
+    { ...COLONNE_MOT_VALEUR, width: pixel(104) },
 ];
 
 const colonnesNommes = (telephone: boolean) => [
@@ -260,7 +259,7 @@ function Nommes({ releve, blocage, lire }: PropsNommes) {
                     lignes.length > 0 && (
                         <VStack key={titre} gap={2}>
                             <Heading level={3}>{titre}</Heading>
-                            <Table data={lignes as Ligne<Nomme>[]} columns={colonnes} idKey="prop" density="compact" />
+                            <Table data={lignes} columns={colonnes} idKey="prop" density="compact" />
                         </VStack>
                     ),
             )}
@@ -284,7 +283,7 @@ function Nommes({ releve, blocage, lire }: PropsNommes) {
 }
 
 function Machine({ machine }: { machine: VueMachine }) {
-    const { statistiques: releve, erreur } = useStatistiques<Releve>(machine.id, machine.enregistrements);
+    const { statistiques: releve, erreur } = useStatistiques(machine.id, machine.enregistrements);
     const [envoi, setEnvoi] = useState(false);
     const [echec, setEchec] = useState<string | null>(null);
     const [info, setInfo] = useState<string | null>(null);
@@ -306,7 +305,7 @@ function Machine({ machine }: { machine: VueMachine }) {
             if (r.empty) setInfo('Rien à lire : la machine a déjà répondu qu’elle n’a aucun de ces compteurs.');
             else if (r.skipped) setInfo(`${r.skipped} nom(s) déjà connus absents ne sont pas redemandés.`);
         } catch (e) {
-            setEchec((e as Error).message);
+            setEchec(raison(e));
         } finally {
             setEnvoi(false);
         }
@@ -382,7 +381,7 @@ function Machine({ machine }: { machine: VueMachine }) {
                     }
                 >
                     <Table
-                        data={releve.known as Ligne<Connu>[]}
+                        data={releve.known}
                         columns={telephone ? COLONNES_CONNUS_TELEPHONE : COLONNES_CONNUS}
                         idKey="id"
                         density="compact"
@@ -410,7 +409,7 @@ function Machine({ machine }: { machine: VueMachine }) {
                     }
                 >
                     <Table
-                        data={releve.sync.words as Ligne<Mot>[]}
+                        data={releve.sync.words}
                         columns={telephone ? COLONNES_MOTS_TELEPHONE : COLONNES_MOTS}
                         idKey="id"
                         density="compact"

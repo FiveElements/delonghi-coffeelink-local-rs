@@ -41,7 +41,9 @@ export function Affiche({ objet, photo, enAvant = false, repere, marques, action
                         <VStack gap={1}>
                             <Heading level={3}>{nom}</Heading>
                             <Text color="secondary">
-                                {repere ? `${repere} : ${reglages}` : reglages[0].toUpperCase() + reglages.slice(1)}
+                                {repere
+                                    ? `${repere} : ${reglages}`
+                                    : reglages.charAt(0).toUpperCase() + reglages.slice(1)}
                             </Text>
                         </VStack>
                         {marques}
