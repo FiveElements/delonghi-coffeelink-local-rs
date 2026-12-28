@@ -4,7 +4,7 @@ Portage en Rust de [delonghi-coffeelink-local](https://github.com/FiveElements/d
 piloter une machine à café De'Longhi ECAM (gamme *Coffee Link*) en local, sans cloud.
 
 > **État : prototype en lecture seule**, pas encore essayé sur une vraie machine. Il ouvre la session
-> LAN et affiche l'état ; il ne prépare aucune boisson. Pour piloter une machine, utiliser la version
+> LAN, affiche l'état et relève les compteurs ; il ne prépare aucune boisson. Pour piloter une machine, utiliser la version
 > Node.js ci-dessus.
 
 > Projet personnel d'interopérabilité, sans aucun lien avec De'Longhi. « De'Longhi », « Coffee
@@ -38,7 +38,7 @@ ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à
 
 | Composant | Rôle |
 |---|---|
-| `crates/coffeelink-core` | protocole ECAM, session LAN Ayla — pur, sans entrée/sortie ; ordonnanceur à venir |
+| `crates/coffeelink-core` | protocole ECAM, session LAN Ayla, ordonnanceur des demandes — pur, sans entrée/sortie |
 | `crates/coffeelink-runtime` | port d'écoute commun, état et session de chaque machine, journal |
 | `crates/coffeelink-store` | base SQLite avec [Diesel](https://diesel.rs), au schéma v4 de la version Node.js |
 | `app` | interface et API : [Laravel Rust](https://laravel.com/rust), Inertia, React et [Astryx](https://github.com/meta/astryx) |

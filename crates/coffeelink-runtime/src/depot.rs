@@ -1,0 +1,19 @@
+//! Ce qui a été lu sur une machine et mérite d'être conservé.
+//!
+//! Le runtime ne connaît pas la base : il dépose dans un canal, sans jamais attendre le disque sous
+//! le verrou d'une session.
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Donnee {
+    pub machine: String,
+    /// En millisecondes Unix.
+    pub at: u64,
+    pub contenu: Contenu,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Contenu {
+    /// Couples (identifiant, valeur) d'une même réponse : ils se rangent ensemble ou pas du tout.
+    Statistiques(Vec<(u16, u32)>),
+    Dsn(String),
+}

@@ -1,5 +1,6 @@
 mod app;
 pub mod config;
+mod enregistrement;
 pub mod http;
 pub mod routes;
 pub mod testing;

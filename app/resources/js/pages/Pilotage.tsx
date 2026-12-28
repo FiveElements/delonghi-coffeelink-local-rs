@@ -20,6 +20,7 @@ import { useMemo, useState } from 'react';
 import {
     AGE_PERIME,
     AGE_PROGRESSION,
+    appeler,
     journalCommun,
     libelleAlarme,
     libelleEtape,
@@ -32,6 +33,7 @@ import {
     type Vue,
     type VueMachine,
 } from '../etat';
+import { compteursConnus, useStatistiques, type Compteur } from '../compteurs';
 
 const SENS = { entrant: 'Reçu', sortant: 'Envoyé', systeme: 'Serveur' } as const;
 
@@ -99,6 +101,80 @@ function Instant({ valeur, absent }: { valeur: number | null; absent: string }) 
     return <Timestamp value={new Date(valeur).toISOString()} format="relative" isLive />;
 }
 
+const COLONNES_COMPTEURS = [
+    { key: 'libelle', header: 'Compteur', width: proportional(1, { minWidth: 140 }) },
+    { key: 'valeur', header: 'Valeur', width: pixel(96), align: 'end' as const },
+    {
+        key: 'luA',
+        header: 'Relevé',
+        width: pixel(104),
+        renderCell: (c: Compteur) => <Timestamp value={c.luA} format="system_date" hasTooltip={false} />,
+    },
+];
+
+function Compteurs({ machine }: { machine: VueMachine }) {
+    const { statistiques, erreur } = useStatistiques(machine.id, machine.enregistrements);
+    const [envoi, setEnvoi] = useState(false);
+    const [echec, setEchec] = useState<string | null>(null);
+    const { encours, attente, finies } = machine.file;
+    const compteurs = statistiques ? compteursConnus(statistiques) : [];
+    const manquee = !encours && finies[0]?.etat === 'echouee' ? finies[0] : null;
+
+    async function lire(ranges: [number, number][]) {
+        setEnvoi(true);
+        setEchec(null);
+        try {
+            await appeler('stats', machine.id, { method: 'POST', corps: { ranges } });
+        } catch (e) {
+            setEchec((e as Error).message);
+        } finally {
+            setEnvoi(false);
+        }
+    }
+
+    return (
+        <VStack gap={4}>
+            <HStack gap={4} justify="between" vAlign="center" wrap="wrap">
+                <Heading level={3}>Compteurs</Heading>
+                <Button
+                    label="Lire les compteurs"
+                    variant="secondary"
+                    isLoading={envoi || machine.file.total > 0}
+                    isDisabled={machine.probleme !== null || !statistiques}
+                    onClick={() => statistiques && void lire(statistiques.ranges.known)}
+                />
+            </HStack>
+            {(echec ?? erreur) && (
+                <Banner status="error" title="Compteurs indisponibles" description={echec ?? erreur} />
+            )}
+            {manquee && <Banner status="warning" title={`${manquee.label} : échec`} description={manquee.motif} />}
+            {encours && (
+                <ProgressBar
+                    label={encours.label}
+                    value={encours.faits}
+                    max={encours.total}
+                    hasValueLabel
+                    formatValueLabel={(faits, total) => `${faits} sur ${total}`}
+                />
+            )}
+            {!encours && attente.length > 0 && (
+                <Text color="secondary">Demande en attente : la machine viendra la chercher.</Text>
+            )}
+            {compteurs.length > 0 ? (
+                <Table data={compteurs} columns={COLONNES_COMPTEURS} idKey="id" density="compact" />
+            ) : (
+                statistiques && (
+                    <EmptyState
+                        isCompact
+                        title="Aucun compteur enregistré"
+                        description="Les lire lance l'écoute de la machine, et ne change rien à ses réglages."
+                    />
+                )
+            )}
+        </VStack>
+    );
+}
+
 function Machine({ machine, port, recevoir }: { machine: VueMachine; port: number; recevoir: (vue: Vue) => void }) {
     const maintenant = useMaintenant();
     const [envoi, setEnvoi] = useState(false);
@@ -109,13 +185,9 @@ function Machine({ machine, port, recevoir }: { machine: VueMachine; port: numbe
         setEnvoi(true);
         setEchec(null);
         try {
-            const adresse = `/api/ecoute?machine=${encodeURIComponent(machine.id)}`;
-            const reponse = await fetch(adresse, { method: ecoute ? 'DELETE' : 'POST' });
-            const corps = (await reponse.json()) as Vue | { error: string };
-            if ('error' in corps) setEchec(corps.error);
-            else recevoir(corps);
-        } catch {
-            setEchec('Le serveur ne répond pas.');
+            recevoir(await appeler<Vue>('ecoute', machine.id, { method: ecoute ? 'DELETE' : 'POST' }));
+        } catch (e) {
+            setEchec((e as Error).message);
         } finally {
             setEnvoi(false);
         }
@@ -157,6 +229,7 @@ function Machine({ machine, port, recevoir }: { machine: VueMachine; port: numbe
                     <MetadataListItem label="Numéro de série">{machine.dsn ?? 'Inconnu'}</MetadataListItem>
                 </MetadataList>
             </Grid>
+            <Compteurs machine={machine} />
         </VStack>
     );
 }

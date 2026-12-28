@@ -1,3 +1,5 @@
+use std::sync::mpsc;
+
 use coffeelink_runtime::Runtime;
 use coffeelink_store::Base;
 use laravel::foundation::ApplicationBuilder;
@@ -7,7 +9,7 @@ use laravel::{Application, inertia};
 
 use crate::config::coffeelink::Coffeelink;
 use crate::http::middleware::{HandleInertiaRequests, garde_navigateur};
-use crate::routes;
+use crate::{enregistrement, routes};
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
@@ -16,7 +18,10 @@ pub fn configure() -> ApplicationBuilder {
             app.singleton(async |app| {
                 let base = app.resolve::<Base>().await?;
                 let config = app.config().section::<Coffeelink>();
-                Ok(Runtime::new(config.serveur(), config.machines(&base)?))
+                let (depot, lectures) = mpsc::channel();
+                let runtime = Runtime::new(config.serveur(), config.machines(&base)?, &depot);
+                enregistrement::lancer(base, lectures, runtime.temoin())?;
+                Ok(runtime)
             });
         })
         .booted(async |app| {

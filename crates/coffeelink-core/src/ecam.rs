@@ -1,7 +1,7 @@
 //! Trames ECAM : CRC, contrôle d'intégrité et assemblage.
 //!
-//! **Lecture seule.** Le seul constructeur est la demande du monitor (`0x75`), sans effet de bord.
-//! Les trames qui agissent sur l'appareil seront ajoutées avec l'ordonnanceur, pas avant.
+//! **Lecture seule.** Les seuls constructeurs sont la demande du monitor (`0x75`) et celle des
+//! paramètres (`0xA2`), sans effet de bord. Aucune trame qui agit sur l'appareil n'existe encore.
 
 use std::fmt::Write as _;
 
@@ -85,13 +85,25 @@ pub fn trame_entiere(octets: &[u8]) -> Result<&[u8], TrameInvalide> {
     Ok(trame)
 }
 
-/// Demande du monitor (`0x75`). La machine répond par sa propriété d'état.
-pub fn demande_monitor() -> [u8; 6] {
-    let mut trame = [0x0d, 0x05, 0x75, 0x0f, 0, 0];
+/// Pose le CRC dans les deux derniers octets.
+pub(crate) fn sceller<const N: usize>(mut trame: [u8; N]) -> [u8; N] {
     let [haut, bas] = crc(&trame).to_be_bytes();
-    trame[4] = haut;
-    trame[5] = bas;
+    trame[N - 2] = haut;
+    trame[N - 1] = bas;
     trame
+}
+
+/// Commande de la demande d'état.
+pub const MONITOR: u8 = 0x75;
+
+/// L'octet de commande d'une réponse, sans la valider. `None` si ce n'est pas une trame.
+pub fn commande(valeur: &str) -> Option<u8> {
+    crate::decoder_base64(valeur).ok()?.get(2).copied()
+}
+
+/// Demande du monitor (`0x75`). La machine y répond par sa propriété d'état, pas par `data_response`.
+pub fn demande_monitor() -> [u8; 6] {
+    sceller([0x0d, 0x05, MONITOR, 0x0f, 0, 0])
 }
 
 /// Valeur d'un datapoint : la trame suivie de l'instant en secondes sur quatre octets, en base64.

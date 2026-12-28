@@ -1,12 +1,14 @@
 //! Une machine : ses réglages, et son état derrière son propre verrou.
 
 use std::net::IpAddr;
+use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use coffeelink_core::ecam::Generation;
 use tokio::sync::watch;
 
+use crate::depot::{Contenu, Donnee};
 use crate::etat::{EtatMachine, VueMachine};
 use crate::millis;
 
@@ -30,12 +32,20 @@ pub(crate) struct Machine {
     pub config: ConfigMachine,
     etat: Mutex<EtatMachine>,
     version: watch::Sender<u64>,
+    depot: Sender<Donnee>,
 }
 
 impl Machine {
-    pub fn new(config: ConfigMachine, version: watch::Sender<u64>) -> Self {
+    pub fn new(config: ConfigMachine, version: watch::Sender<u64>, depot: Sender<Donnee>) -> Self {
         let etat = EtatMachine { dsn: config.dsn.clone(), ..EtatMachine::default() };
-        Self { config, etat: Mutex::new(etat), version }
+        Self { config, etat: Mutex::new(etat), version, depot }
+    }
+
+    pub fn deposer(&self, contenu: Contenu) {
+        let donnee = Donnee { machine: self.config.id.clone(), at: millis(), contenu };
+        if self.depot.send(donnee).is_err() {
+            tracing::error!(machine = self.config.id, "donnée perdue : plus personne ne l'enregistre");
+        }
     }
 
     pub fn etat(&self) -> MutexGuard<'_, EtatMachine> {
@@ -86,6 +96,8 @@ impl Machine {
             session_depuis: e.session_depuis,
             dernier_contact: e.dernier_contact,
             monitor: e.monitor.clone(),
+            file: e.file.vue(),
+            enregistrements: e.enregistrements,
             journal: e.journal.lignes(),
         }
     }

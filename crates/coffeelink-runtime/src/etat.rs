@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use coffeelink_core::monitor::Monitor;
 use coffeelink_core::session::SessionLan;
+use coffeelink_core::taches::{File, VueFile};
 use serde::Serialize;
 
 use crate::millis;
@@ -67,6 +68,10 @@ pub struct VueMachine {
     pub session_depuis: Option<u64>,
     pub dernier_contact: Option<u64>,
     pub monitor: Option<MonitorDate>,
+    /// Ce qui est demandé à la machine, en cours, en attente et terminé.
+    pub file: VueFile,
+    /// Change à chaque donnée enregistrée : relire alors ce qui vient de la base.
+    pub enregistrements: u64,
     /// Du plus récent au plus ancien.
     pub journal: Vec<Ligne>,
 }
@@ -116,13 +121,18 @@ pub(crate) struct EtatMachine {
     pub session_depuis: Option<u64>,
     pub dernier_contact: Option<u64>,
     pub visites: u64,
+    /// Numéro de la dernière commande envoyée.
+    pub commandes: u64,
+    pub file: File,
+    pub enregistrements: u64,
     pub monitor: Option<MonitorDate>,
     pub journal: Journal,
 }
 
 impl EtatMachine {
+    /// Une tâche acceptée est menée à son terme, même si les cinq minutes s'achèvent entre-temps.
     pub fn ecoute_active(&self) -> bool {
-        self.ecoute_jusqua.is_some_and(|fin| fin > Instant::now())
+        self.ecoute_jusqua.is_some_and(|fin| fin > Instant::now()) || !self.file.est_vide()
     }
 
     pub fn noter(&mut self, sens: Sens, sujet: &'static str, resume: impl Into<String>) {

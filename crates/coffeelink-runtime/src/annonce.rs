@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use coffeelink_core::taches::Evenement;
 use http_body_util::{BodyExt as _, Full, Limited};
 use hyper::body::Bytes;
 use hyper::header::{CONNECTION, CONTENT_TYPE, HOST};
@@ -12,8 +13,10 @@ use serde_json::{Value, json};
 use tokio::net::TcpStream;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
+use crate::depot::Contenu;
+use crate::etat::EtatMachine;
 use crate::machine::Machine;
-use crate::{Runtime, Sens};
+use crate::{Runtime, Sens, millis};
 
 const PERIODE: Duration = Duration::from_millis(2500);
 const REPONSE_MAX: usize = 64 * 1024;
@@ -32,6 +35,7 @@ pub(crate) async fn boucle(rt: Runtime, machine: Arc<Machine>) {
     loop {
         battement.tick().await;
         let finie = machine.modifier(|e| {
+            avancer(e);
             let finie = !e.ecoute_active();
             if finie {
                 e.ecoute_jusqua = None;
@@ -44,6 +48,23 @@ pub(crate) async fn boucle(rt: Runtime, machine: Arc<Machine>) {
             return;
         }
         annoncer(&rt, &machine).await;
+    }
+}
+
+/// Le temps ne passe pas tout seul dans la file : une machine qui ne vient jamais n'y changerait rien.
+fn avancer(e: &mut EtatMachine) {
+    for evenement in e.file.tic(millis()) {
+        let resume = match evenement {
+            Evenement::Muette { id, libelle, restantes } => {
+                let autres = if restantes > 0 { format!(", et {restantes} autre(s) avec elle") } else { String::new() };
+                format!("{id} « {libelle} » abandonnée{autres} : la machine ne vient pas")
+            }
+            Evenement::Repris { id, pas } => format!("{id} · « {pas} » sans réponse, remis en fin de tâche"),
+            Evenement::Perdu { id, pas } => format!("{id} · « {pas} » sans réponse après reprise : abandonné"),
+            Evenement::Finie { id, libelle, motif: None, .. } => format!("{id} « {libelle} » terminée"),
+            Evenement::Finie { id, libelle, motif: Some(motif), .. } => format!("{id} « {libelle} » : {motif}"),
+        };
+        e.noter(Sens::Systeme, "tâche", resume);
     }
 }
 
@@ -70,6 +91,7 @@ async fn lire_dsn(machine: &Machine) {
     machine.modifier(|e| match dsn {
         Ok(dsn) => {
             e.noter(Sens::Entrant, "DSN", "lu sur la machine");
+            machine.deposer(Contenu::Dsn(dsn.clone()));
             e.dsn = Some(dsn);
         }
         Err(erreur) => e.noter(Sens::Entrant, "DSN", format!("inconnu : {erreur}")),

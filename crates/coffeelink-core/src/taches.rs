@@ -1,0 +1,505 @@
+//! La file de tâches d'une machine : l'ordonnanceur, et rien d'autre.
+//!
+//! La machine ne prend qu'**une** commande par visite : il n'y a jamais deux trames en vol. Une
+//! [`Tache`] est une suite de [`Pas`], un pas étant ce qu'on sert lors d'une visite.
+//!
+//! Module pur : l'instant (en millisecondes) est toujours un paramètre. Il ne dit que *quoi* servir ;
+//! la présence (`device_connected`) appartient au protocole et reste à l'appelant.
+
+use std::collections::VecDeque;
+
+use serde::{Serialize, Serializer};
+
+/// Une tâche peut être suspendue, à une frontière de pas, par une tâche de rang strictement
+/// supérieur. Une commande n'en coupe donc jamais une autre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rang {
+    /// Réservé aux arrêts : jamais refusé, même file pleine.
+    Urgent,
+    Commande,
+    Lecture,
+    /// Ce qui ne périme pas (compteurs d'usage) laisse passer ce qu'on attend devant l'écran.
+    LectureBasse,
+}
+
+impl Serialize for Rang {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_u8(*self as u8)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Genre {
+    Lecture,
+    Commande,
+}
+
+/// Échéance d'une lecture de propriété.
+pub const DELAI_PROPRIETE: u64 = 8_000;
+/// Échéance d'une lecture ECAM : la machine calcule parfois.
+pub const DELAI_REPONSE: u64 = 12_000;
+/// Sans aucun contact pendant ce temps, la machine est muette et toute la file est abandonnée.
+pub const DELAI_MUET: u64 = 25_000;
+/// Au-delà, on refuse plutôt que de gonfler sans fin.
+pub const FILE_MAX: usize = 32;
+const FINIES_GARDEES: usize = 5;
+
+/// Ce qui conclut un pas.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Attente {
+    /// La machine doit envoyer la propriété qui porte le nom du pas.
+    Propriete,
+    /// La machine doit répondre à cette commande ECAM.
+    Reponse { trame: String, commande: u8 },
+    /// Commande qui agit : rien ne revient. Le délai est une **présence à tenir**, et l'atteindre
+    /// est un succès.
+    Fenetre { trame: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EtatPas {
+    Attente,
+    Servi { a: u64 },
+    Fait,
+    Manque,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pas {
+    pub nom: String,
+    pub attente: Attente,
+    delai: u64,
+    etat: EtatPas,
+    /// Déjà remis une fois en fin de tâche, faute de réponse.
+    repris: bool,
+}
+
+impl Pas {
+    pub fn new(nom: impl Into<String>, attente: Attente, delai: u64) -> Self {
+        Self { nom: nom.into(), attente, delai, etat: EtatPas::Attente, repris: false }
+    }
+
+    fn attend_une_reponse(&self) -> bool {
+        matches!(self.etat, EtatPas::Servi { .. }) && !matches!(self.attente, Attente::Fenetre { .. })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Etat {
+    Attente,
+    Encours,
+    Faite,
+    /// Tout a été livré, mais un arrêt a coupé ce qui devait se dérouler.
+    Interrompue,
+    Echouee,
+    Annulee,
+}
+
+#[derive(Debug, Clone)]
+pub struct Tache {
+    numero: u64,
+    libelle: String,
+    rang: Rang,
+    genre: Genre,
+    /// Deux demandes de même clé sont LA MÊME demande. `None` pour toute commande qui agit :
+    /// demander deux cafés n'est pas demander un café.
+    cle: Option<String>,
+    pas: Vec<Pas>,
+    courant: usize,
+    etat: Etat,
+    creee: u64,
+    demarree: Option<u64>,
+    finie: Option<u64>,
+    non_lus: usize,
+    faits: usize,
+    motif: Option<String>,
+    repetitions: u32,
+    coupee_par: Option<String>,
+}
+
+impl Tache {
+    pub fn new(libelle: impl Into<String>, rang: Rang, genre: Genre, pas: Vec<Pas>) -> Self {
+        Self {
+            numero: 0,
+            libelle: libelle.into(),
+            rang,
+            genre,
+            cle: None,
+            pas,
+            courant: 0,
+            etat: Etat::Attente,
+            creee: 0,
+            demarree: None,
+            finie: None,
+            non_lus: 0,
+            faits: 0,
+            motif: None,
+            repetitions: 1,
+            coupee_par: None,
+        }
+    }
+
+    pub fn avec_cle(mut self, cle: impl Into<String>) -> Self {
+        self.cle = Some(cle.into());
+        self
+    }
+
+    fn id(&self) -> String {
+        format!("t{}", self.numero)
+    }
+
+    fn pas_courant(&self) -> Option<&Pas> {
+        self.pas.get(self.courant)
+    }
+
+    /// Un pas servi qui attend sa réponse. Une fenêtre servie n'attend rien : sa trame est livrée.
+    fn en_vol(&self) -> bool {
+        self.pas_courant().is_some_and(Pas::attend_une_reponse)
+    }
+
+    fn franchir(&mut self) {
+        self.pas[self.courant].etat = EtatPas::Fait;
+        self.faits += 1;
+        self.courant += 1;
+    }
+
+    fn vue(&self) -> VueTache {
+        VueTache {
+            id: self.id(),
+            label: self.libelle.clone(),
+            rang: self.rang,
+            genre: self.genre,
+            etat: self.etat,
+            total: self.pas.len(),
+            faits: self.faits,
+            non_lus: self.non_lus,
+            pas_courant: self.pas_courant().filter(|_| self.etat == Etat::Encours).map(|p| p.nom.clone()),
+            repris: self.pas.iter().filter(|p| p.repris).count(),
+            motif: self.motif.clone(),
+            repetitions: self.repetitions,
+            cree_a: self.creee,
+            demarre_a: self.demarree,
+            fini_a: self.finie,
+        }
+    }
+}
+
+/// Mêmes champs que l'API de la version Node.js.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VueTache {
+    pub id: String,
+    pub label: String,
+    pub rang: Rang,
+    pub genre: Genre,
+    pub etat: Etat,
+    pub total: usize,
+    pub faits: usize,
+    pub non_lus: usize,
+    pub pas_courant: Option<String>,
+    pub repris: usize,
+    pub motif: Option<String>,
+    pub repetitions: u32,
+    pub cree_a: u64,
+    pub demarre_a: Option<u64>,
+    pub fini_a: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct VueFile {
+    pub encours: Option<VueTache>,
+    pub attente: Vec<VueTache>,
+    /// Les dernières terminées, la plus récente d'abord : un échec doit rester visible.
+    pub finies: Vec<VueTache>,
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Enfilee {
+    pub id: String,
+    /// Nombre de tâches devant elle.
+    pub position: usize,
+    /// Une demande identique attendait déjà.
+    pub fusionnee: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("file pleine ({FILE_MAX} tâches en attente) : réessayer quand elle se sera écoulée")]
+pub struct FilePleine;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum AServir<'a> {
+    Pas {
+        tache: &'a str,
+        pas: &'a Pas,
+    },
+    /// Le pas est parti : tenir la présence sans rien changer sur la machine.
+    Soutien,
+    Rien,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Evenement {
+    /// Aucun contact : la tâche échoue et les `restantes` sont annulées avec elle.
+    Muette {
+        id: String,
+        libelle: String,
+        restantes: usize,
+    },
+    Repris {
+        id: String,
+        pas: String,
+    },
+    Perdu {
+        id: String,
+        pas: String,
+    },
+    Finie {
+        id: String,
+        libelle: String,
+        etat: Etat,
+        faits: usize,
+        motif: Option<String>,
+    },
+}
+
+#[derive(Debug, Default)]
+pub struct File {
+    sequence: u64,
+    /// Seule la tête a le droit d'être servie.
+    liste: Vec<Tache>,
+    finies: VecDeque<Tache>,
+    dernier_contact: u64,
+}
+
+impl File {
+    pub fn est_vide(&self) -> bool {
+        self.liste.is_empty()
+    }
+
+    pub fn vue(&self) -> VueFile {
+        let (encours, attente) = match self.liste.split_first() {
+            Some((tete, reste)) if tete.etat == Etat::Encours => (Some(tete.vue()), reste),
+            _ => (None, self.liste.as_slice()),
+        };
+        VueFile {
+            encours,
+            attente: attente.iter().map(Tache::vue).collect(),
+            finies: self.finies.iter().map(Tache::vue).collect(),
+            total: self.liste.len(),
+        }
+    }
+
+    /// Ajoute une tâche à sa place, ou la fond dans une demande identique **encore en attente**.
+    ///
+    /// # Errors
+    ///
+    /// File pleine, sauf pour un arrêt : c'est le seul geste qui agit sur une machine qui coule.
+    pub fn enfiler(&mut self, mut tache: Tache, maintenant: u64) -> Result<Enfilee, FilePleine> {
+        let jumelle = tache
+            .cle
+            .as_ref()
+            .and_then(|cle| self.liste.iter().position(|t| t.cle.as_ref() == Some(cle) && t.etat == Etat::Attente));
+        if let Some(i) = jumelle {
+            let numero = self.liste[i].numero;
+            // Elle prend le rang le plus élevé des deux, sinon une demande pressée attendrait au fond.
+            if tache.rang < self.liste[i].rang {
+                let mut jumelle = self.liste.remove(i);
+                jumelle.rang = tache.rang;
+                self.placer(jumelle);
+            }
+            return Ok(self.enfilee(numero, true));
+        }
+        if tache.rang != Rang::Urgent && self.liste.len() >= FILE_MAX {
+            return Err(FilePleine);
+        }
+        self.sequence += 1;
+        tache.numero = self.sequence;
+        tache.creee = maintenant;
+        self.placer(tache);
+        Ok(self.enfilee(self.sequence, false))
+    }
+
+    fn enfilee(&self, numero: u64, fusionnee: bool) -> Enfilee {
+        let position = self.liste.iter().position(|t| t.numero == numero).unwrap_or_default();
+        Enfilee { id: format!("t{numero}"), position, fusionnee }
+    }
+
+    /// Ce qu'il faut servir lors de cette visite.
+    pub fn a_servir(&mut self, maintenant: u64) -> AServir<'_> {
+        self.reclasser();
+        let Some(tete) = self.liste.first_mut() else { return AServir::Rien };
+        demarrer(tete, maintenant);
+        let Some(pas) = tete.pas.get_mut(tete.courant) else { return AServir::Rien };
+        if pas.etat != EtatPas::Attente {
+            return AServir::Soutien;
+        }
+        pas.etat = EtatPas::Servi { a: maintenant };
+        AServir::Pas { tache: &tete.libelle, pas }
+    }
+
+    /// La machine a envoyé cette propriété. Vrai si un pas l'attendait.
+    pub fn propriete_recue(&mut self, nom: &str, maintenant: u64) -> bool {
+        self.apparier(maintenant, |p| p.attente == Attente::Propriete && p.nom == nom)
+    }
+
+    /// La machine a répondu à cette commande ECAM. Vrai si un pas l'attendait.
+    ///
+    /// L'appariement se fait sur la commande : une réponse tardive, ou un état poussé spontanément,
+    /// ne doit pas déclarer lu ce qui ne l'a pas été.
+    pub fn reponse_recue(&mut self, recue: u8, maintenant: u64) -> bool {
+        self.apparier(maintenant, |p| matches!(p.attente, Attente::Reponse { commande, .. } if commande == recue))
+    }
+
+    /// Toute tâche, pas seulement la tête : une tâche suspendue peut recevoir sa réponse.
+    fn apparier(&mut self, maintenant: u64, convient: impl Fn(&Pas) -> bool) -> bool {
+        self.contact(maintenant);
+        let trouvee = self
+            .liste
+            .iter_mut()
+            .find(|t| t.pas_courant().is_some_and(|p| matches!(p.etat, EtatPas::Servi { .. }) && convient(p)));
+        trouvee.map(Tache::franchir).is_some()
+    }
+
+    /// Toute visite prouve que la machine est là, même si elle ne conclut aucun pas.
+    pub fn contact(&mut self, maintenant: u64) {
+        self.dernier_contact = maintenant;
+    }
+
+    /// Fait passer le temps : échéances, reprises, fins, machine muette.
+    ///
+    /// Ne juge que la tête : une tâche suspendue ne doit pas mourir d'une attente imposée. À appeler
+    /// régulièrement, même si la machine ne vient pas — c'est justement ce cas qu'il faut voir.
+    pub fn tic(&mut self, maintenant: u64) -> Vec<Evenement> {
+        self.reclasser();
+        let Some(tete) = self.liste.first_mut() else { return Vec::new() };
+        demarrer(tete, maintenant);
+
+        let depuis = tete.demarree.unwrap_or(0).max(self.dernier_contact);
+        if maintenant.saturating_sub(depuis) > DELAI_MUET {
+            let (id, libelle, restantes) = (tete.id(), tete.libelle.clone(), self.liste.len() - 1);
+            self.finir(0, Etat::Echouee, Some("muette".into()), maintenant);
+            self.annuler(None, "muette", maintenant);
+            return vec![Evenement::Muette { id, libelle, restantes }];
+        }
+
+        let mut evenements = Vec::new();
+        if let Some(pas) = tete.pas.get_mut(tete.courant) {
+            let EtatPas::Servi { a } = pas.etat else { return evenements };
+            if maintenant.saturating_sub(a) <= pas.delai {
+                return evenements;
+            }
+            let (id, nom) = (format!("t{}", tete.numero), pas.nom.clone());
+            if matches!(pas.attente, Attente::Fenetre { .. }) {
+                tete.franchir();
+            } else {
+                pas.etat = EtatPas::Manque;
+                if pas.repris {
+                    tete.non_lus += 1;
+                    evenements.push(Evenement::Perdu { id, pas: nom });
+                } else {
+                    // Une seconde chance, en fin de tâche pour ne pas bloquer les pas suivants.
+                    let reprise = Pas { etat: EtatPas::Attente, repris: true, ..pas.clone() };
+                    tete.pas.push(reprise);
+                    evenements.push(Evenement::Repris { id, pas: nom });
+                }
+                tete.courant += 1;
+            }
+            if tete.courant < tete.pas.len() {
+                return evenements;
+            }
+        }
+        evenements.push(self.conclure(maintenant));
+        evenements
+    }
+
+    /// Annule une tâche, ou toutes. Elles rejoignent les terminées avec leur motif.
+    pub fn annuler(&mut self, id: Option<&str>, motif: &str, maintenant: u64) -> usize {
+        let mut annulees = 0;
+        while let Some(i) = self.liste.iter().position(|t| id.is_none_or(|id| t.id() == id)) {
+            self.finir(i, Etat::Annulee, Some(motif.into()), maintenant);
+            annulees += 1;
+        }
+        annulees
+    }
+
+    /// Place une tâche devant la première de rang plus faible — jamais devant une tête en vol, dont
+    /// la réponse pourrait alors être attribuée à l'intruse.
+    fn placer(&mut self, tache: Tache) {
+        let tete = self.liste.first().map(|t| t.numero);
+        let debut = usize::from(self.liste.first().is_some_and(Tache::en_vol));
+        let i = self.liste.iter().skip(debut).position(|t| t.rang > tache.rang);
+        self.liste.insert(i.map_or(self.liste.len(), |i| i + debut), tache);
+        self.ceder(tete);
+    }
+
+    /// À une frontière de pas, l'ordre des rangs redevient la loi. Tri stable : premier arrivé,
+    /// premier servi à rang égal.
+    fn reclasser(&mut self) {
+        let Some(tete) = self.liste.first() else { return };
+        let numero = tete.numero;
+        if !tete.en_vol() {
+            self.liste.sort_by_key(|t| t.rang);
+        }
+        self.ceder(Some(numero));
+    }
+
+    /// L'ancienne tête a perdu sa place : si elle tenait une fenêtre, sa commande est livrée et ce
+    /// pas est accompli. Si c'est un arrêt qui l'a délogée, elle se conclura interrompue.
+    fn ceder(&mut self, ancienne: Option<u64>) {
+        let Some(nouvelle) = self.liste.first() else { return };
+        if ancienne.is_none_or(|n| n == nouvelle.numero) {
+            return;
+        }
+        let arret = (nouvelle.rang == Rang::Urgent).then(|| nouvelle.libelle.clone());
+        let Some(t) = self.liste.iter_mut().find(|t| Some(t.numero) == ancienne) else { return };
+        let tenait_une_fenetre = t
+            .pas_courant()
+            .is_some_and(|p| matches!(p.attente, Attente::Fenetre { .. }) && matches!(p.etat, EtatPas::Servi { .. }));
+        if tenait_une_fenetre {
+            t.franchir();
+            t.coupee_par = arret.or(t.coupee_par.take());
+        }
+    }
+
+    /// Fin normale de la tête.
+    fn conclure(&mut self, maintenant: u64) -> Evenement {
+        let tete = &self.liste[0];
+        let (etat, motif) = match (tete.non_lus, &tete.coupee_par) {
+            (0, None) => (Etat::Faite, None),
+            (0, Some(arret)) => (Etat::Interrompue, Some(format!("fenêtre coupée par « {arret} »"))),
+            (n, _) => (Etat::Echouee, Some(format!("{n} sans réponse"))),
+        };
+        let (id, libelle, faits) = (tete.id(), tete.libelle.clone(), tete.faits);
+        self.finir(0, etat, motif.clone(), maintenant);
+        Evenement::Finie { id, libelle, etat, faits, motif }
+    }
+
+    /// Range une tâche parmi les terminées. Celles de même clé se replient sur le dernier verdict,
+    /// avec leur compte : cinq échecs suivis d'un succès ne doivent pas se lire comme un incident.
+    fn finir(&mut self, i: usize, etat: Etat, motif: Option<String>, maintenant: u64) {
+        let mut tache = self.liste.remove(i);
+        tache.etat = etat;
+        tache.motif = motif;
+        tache.finie = Some(maintenant);
+        if tache.cle.is_some()
+            && let Some(j) = self.finies.iter().position(|t| t.cle == tache.cle)
+            && let Some(precedente) = self.finies.remove(j)
+        {
+            tache.repetitions = precedente.repetitions + 1;
+        }
+        self.finies.push_front(tache);
+        self.finies.truncate(FINIES_GARDEES);
+    }
+}
+
+/// Une tâche démarre en atteignant la tête, pas en étant servie : sinon une machine qui ne vient
+/// jamais ne serait jamais déclarée muette.
+fn demarrer(tache: &mut Tache, maintenant: u64) {
+    if tache.etat == Etat::Attente {
+        tache.etat = Etat::Encours;
+        tache.demarree = Some(maintenant);
+    }
+}

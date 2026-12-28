@@ -2,10 +2,11 @@
 #![allow(clippy::unwrap_used)]
 
 use std::net::SocketAddr;
+use std::sync::mpsc;
 use std::time::Duration;
 
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
-use coffeelink_runtime::{Config, ConfigMachine, Generation, Refus, Runtime, VueMachine};
+use coffeelink_runtime::{Config, ConfigMachine, Contenu, Generation, Refus, Runtime, VueMachine};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
@@ -35,6 +36,11 @@ fn machine(adresse: Option<SocketAddr>) -> ConfigMachine {
 /// Une seconde machine, avec sa propre clé.
 fn seconde(ip: &str) -> ConfigMachine {
     ConfigMachine { id: "m2".into(), ip: Some(ip.into()), cle_lan: CLE_2.into(), cle_lan_id: Some(43), ..machine(None) }
+}
+
+/// Un runtime dont personne n'enregistre les lectures.
+fn lancer(serveur: Config, machines: impl IntoIterator<Item = ConfigMachine>) -> Runtime {
+    Runtime::new(serveur, machines, &mpsc::channel().0)
 }
 
 fn seule(rt: &Runtime) -> VueMachine {
@@ -105,7 +111,7 @@ async fn visiter(flux: &mut TcpStream, session: &mut SessionLan) -> Value {
 async fn une_session_complete_sur_une_seule_connexion() {
     // La machine simulée côté client : elle reçoit la lecture du DSN, puis l'annonce.
     let simulee = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let rt = Runtime::new(serveur(), [machine(Some(simulee.local_addr().unwrap()))]);
+    let rt = lancer(serveur(), [machine(Some(simulee.local_addr().unwrap()))]);
     let adresse = rt.demarrer().await.unwrap();
     assert_eq!(rt.demarrer().await.unwrap(), adresse, "démarrer deux fois n'ouvre qu'un port");
     rt.ecouter(None).unwrap();
@@ -155,7 +161,7 @@ async fn une_session_complete_sur_une_seule_connexion() {
 
 #[tokio::test]
 async fn les_requetes_hors_session_sont_refusees() {
-    let rt = Runtime::new(serveur(), [machine(None)]);
+    let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
     assert!(appeler(&mut flux, "GET", "commands.json", "").await.0.starts_with("HTTP/1.1 412"));
     assert!(appeler(&mut flux, "POST", "key_exchange.json", &echange(7)).await.0.starts_with("HTTP/1.1 412"));
@@ -171,7 +177,7 @@ async fn les_requetes_hors_session_sont_refusees() {
 
 #[tokio::test]
 async fn un_corps_trop_gros_coupe_la_connexion() {
-    let rt = Runtime::new(serveur(), [machine(None)]);
+    let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
     let requete = "POST /local_lan/key_exchange.json HTTP/1.1\r\nHost: x\r\nContent-Length: 100000\r\n\r\n";
     flux.write_all(requete.as_bytes()).await.unwrap();
@@ -189,7 +195,7 @@ async fn un_reglage_manquant_est_dit() {
         (serveur(), ConfigMachine { cle_lan_id: None, ..machine(None) }, "LANIP_KEY_ID"),
         (serveur(), machine(None), "pas encore ouvert"),
     ] {
-        let rt = Runtime::new(serveur, [machine]);
+        let rt = lancer(serveur, [machine]);
         assert!(rt.ecouter(None).unwrap_err().to_string().contains(mot));
         assert!(seule(&rt).ecoute_jusqua.is_none());
     }
@@ -212,7 +218,7 @@ async fn est_ecartee(flux: &mut TcpStream) -> bool {
 async fn port_occupe_l_ecoute_est_refusee_puis_reprend() {
     let occupant = TcpListener::bind("0.0.0.0:0").await.unwrap();
     let port = occupant.local_addr().unwrap().port();
-    let rt = Runtime::new(Config { port, ..serveur() }, [machine(None)]);
+    let rt = lancer(Config { port, ..serveur() }, [machine(None)]);
     for _ in 0..2 {
         rt.demarrer().await.unwrap_err();
     }
@@ -231,7 +237,7 @@ async fn port_occupe_l_ecoute_est_refusee_puis_reprend() {
 
 #[tokio::test]
 async fn un_tiers_ne_peut_ni_parler_ni_saturer_le_port() {
-    let rt = Runtime::new(serveur(), [machine(None)]);
+    let rt = lancer(serveur(), [machine(None)]);
     let adresse = rt.demarrer().await.unwrap();
     let mut flux = connecter(adresse).await;
     let mut session = ouvrir_session(&mut flux).await;
@@ -254,14 +260,14 @@ fn derriere_un_nat() -> Config {
 
 #[tokio::test]
 async fn une_adresse_de_nat_declaree_est_admise() {
-    let rt = Runtime::new(derriere_un_nat(), [machine(None)]);
+    let rt = lancer(derriere_un_nat(), [machine(None)]);
     let adresse = rt.demarrer().await.unwrap();
     ouvrir_session(&mut connecter_depuis("127.0.0.2", adresse).await).await;
 }
 
 #[tokio::test]
 async fn une_striker_recoit_et_envoie_ses_propres_proprietes() {
-    let rt = Runtime::new(serveur(), [ConfigMachine { generation: Generation::Striker, ..machine(None) }]);
+    let rt = lancer(serveur(), [ConfigMachine { generation: Generation::Striker, ..machine(None) }]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
     rt.ecouter(None).unwrap();
     let mut session = ouvrir_session(&mut flux).await;
@@ -276,7 +282,7 @@ async fn une_striker_recoit_et_envoie_ses_propres_proprietes() {
 
 #[tokio::test]
 async fn une_session_rouverte_recommence_par_la_presence() {
-    let rt = Runtime::new(serveur(), [machine(None)]);
+    let rt = lancer(serveur(), [machine(None)]);
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
     rt.ecouter(None).unwrap();
     for _ in 0..2 {
@@ -289,14 +295,18 @@ async fn une_session_rouverte_recommence_par_la_presence() {
 
 async fn pousser_etat(flux: &mut TcpStream, session: &mut SessionLan) {
     let etat = json!({ "properties": [{ "property": { "name": "d302_monitor", "value": REPOS } }] });
-    let corps = session.encapsuler(&etat.to_string());
+    pousser(flux, session, &etat.to_string()).await;
+}
+
+async fn pousser(flux: &mut TcpStream, session: &mut SessionLan, charge: &str) {
+    let corps = session.encapsuler(charge);
     let (_, accuse) = appeler(flux, "POST", "property/datapoint.json", &corps).await;
     session.decapsuler(&serde_json::from_str(&accuse).unwrap()).unwrap();
 }
 
 #[tokio::test]
 async fn deux_machines_gardent_des_sessions_distinctes() {
-    let rt = Runtime::new(serveur(), [machine(None), seconde("127.0.0.2")]);
+    let rt = lancer(serveur(), [machine(None), seconde("127.0.0.2")]);
     let adresse = rt.demarrer().await.unwrap();
     let (mut flux1, mut flux2) = (connecter(adresse).await, connecter_depuis("127.0.0.2", adresse).await);
     let mut s1 = ouvrir_session(&mut flux1).await;
@@ -320,7 +330,7 @@ async fn deux_machines_gardent_des_sessions_distinctes() {
 
 #[tokio::test]
 async fn derriere_un_nat_l_echange_de_cles_designe_la_machine() {
-    let rt = Runtime::new(derriere_un_nat(), [machine(None), seconde("192.0.2.1")]);
+    let rt = lancer(derriere_un_nat(), [machine(None), seconde("192.0.2.1")]);
     let adresse = rt.demarrer().await.unwrap();
     let mut flux1 = connecter_depuis("127.0.0.2", adresse).await;
     let mut flux2 = connecter_depuis("127.0.0.2", adresse).await;
@@ -336,17 +346,94 @@ async fn derriere_un_nat_l_echange_de_cles_designe_la_machine() {
 #[tokio::test]
 async fn deux_machines_de_meme_numero_de_cle_sont_refusees_derriere_un_nat() {
     let jumelle = ConfigMachine { cle_lan_id: Some(42), ..seconde("192.0.2.1") };
-    let rt = Runtime::new(derriere_un_nat(), [machine(None), jumelle]);
+    let rt = lancer(derriere_un_nat(), [machine(None), jumelle]);
     let mut flux = connecter_depuis("127.0.0.2", rt.demarrer().await.unwrap()).await;
     assert!(appeler(&mut flux, "POST", "key_exchange.json", &echange(42)).await.0.starts_with("HTTP/1.1 412"));
 }
 
 #[tokio::test]
 async fn une_machine_inconnue_n_est_jamais_remplacee_par_une_autre() {
-    let rt = Runtime::new(serveur(), [machine(None)]);
+    let rt = lancer(serveur(), [machine(None)]);
     rt.demarrer().await.unwrap();
     assert_eq!(rt.ecouter(Some("m9")), Err(Refus::MachineInconnue("m9".into())));
     assert_eq!(rt.arreter_ecoute(Some("m9")), Err(Refus::MachineInconnue("m9".into())));
     assert!(seule(&rt).ecoute_jusqua.is_none());
-    assert!(Runtime::new(serveur(), []).ecouter(None).is_err());
+    assert!(lancer(serveur(), []).ecouter(None).is_err());
+}
+
+/// La seule réponse `0xA2` réelle connue : compteur 3000 = 9105.
+const COMPTEUR: &str = "0AuiDwu4AAAjkS7A";
+
+#[tokio::test]
+async fn les_compteurs_se_lisent_au_rythme_de_la_machine() {
+    let (depot, donnees) = mpsc::channel();
+    let rt = Runtime::new(serveur(), [machine(None)], &depot);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+
+    let plages = [(100, 10), (3000, 1)];
+    let demande = rt.lire_statistiques(None, &plages).unwrap();
+    assert_eq!((demande.id.as_str(), demande.position, demande.fusionnee), ("t1", 0, false));
+    assert!(rt.lire_statistiques(None, &plages).unwrap().fusionnee, "deux clics, une seule lecture");
+    assert!(seule(&rt).ecoute_jusqua.is_some(), "demander une lecture lance l'écoute");
+
+    let reponse = json!({ "properties": [{ "property": { "name": "data_response", "value": COMPTEUR } }] }).to_string();
+    let mut trames = Vec::new();
+    for _ in 0..4 {
+        let visite = visiter(&mut flux, &mut session).await;
+        let p = &visite["data"]["properties"][0]["property"];
+        if p["name"] != "data_request" {
+            continue;
+        }
+        trames.push(p["value"].as_str().unwrap()[..8].to_owned());
+        if trames.len() == 1 {
+            // Un état poussé de lui-même ne doit pas passer pour la réponse aux compteurs.
+            pousser_etat(&mut flux, &mut session).await;
+            assert_eq!(seule(&rt).file.encours.unwrap().faits, 0);
+        }
+        if trames.len() != 2 {
+            pousser(&mut flux, &mut session, &reponse).await;
+        }
+    }
+    // Octets 0 à 5 : commande 0xA2 puis identifiant ; la troisième visite n'a plus rien à demander.
+    assert_eq!(trames, ["DQiiDwBk", "DQiiDwu4", "DQV1D9ol"]);
+    assert_eq!(seule(&rt).file.encours.unwrap().faits, 2);
+    let recues: Vec<_> = donnees.try_iter().map(|d| (d.machine, d.contenu)).collect();
+    assert_eq!(recues, vec![("m1".into(), Contenu::Statistiques(vec![(3000, 9105)])); 2]);
+}
+
+#[tokio::test]
+async fn arreter_l_ecoute_abandonne_les_lectures_en_le_disant() {
+    let rt = lancer(serveur(), [machine(None)]);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+    rt.lire_statistiques(None, &[(100, 10)]).unwrap();
+    rt.arreter_ecoute(None).unwrap();
+    let file = seule(&rt).file;
+    assert_eq!((file.total, file.finies[0].motif.as_deref()), (0, Some("écoute arrêtée")));
+    assert_eq!(visiter(&mut flux, &mut session).await["data"], json!({}));
+}
+
+#[tokio::test]
+async fn un_message_tronque_rend_sa_premiere_valeur() {
+    let rt = lancer(serveur(), [machine(None)]);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+    // Le message déchiffré est bien formé, mais son champ `data` est un objet coupé côté machine.
+    let coupe = format!(r#"{{"property":{{"name":"d302_monitor","value":"{REPOS}"}},"x":[1,"#);
+    let corps = session.encapsuler(&coupe);
+    appeler(&mut flux, "POST", "property/datapoint.json", &corps).await;
+    assert!(seule(&rt).monitor.is_some());
+}
+
+#[tokio::test]
+async fn un_enregistrement_se_compte_et_son_echec_se_dit() {
+    let rt = lancer(serveur(), [machine(None)]);
+    let temoin = rt.temoin();
+    temoin("m1", Ok(()));
+    temoin("m1", Err("disque plein".into()));
+    let vue = seule(&rt);
+    assert_eq!((vue.enregistrements, vue.journal.len(), vue.journal[0].sujet), (1, 1, "base"));
+    drop(rt);
+    temoin("m1", Err("le runtime a disparu".into()));
 }

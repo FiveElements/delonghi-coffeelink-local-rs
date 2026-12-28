@@ -2,7 +2,9 @@
 
 pub mod ecam;
 pub mod monitor;
+pub mod parametres;
 pub mod session;
+pub mod taches;
 
 use base64::Engine as _;
 use base64::alphabet::STANDARD;

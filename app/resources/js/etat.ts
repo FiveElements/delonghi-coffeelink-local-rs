@@ -19,7 +19,31 @@ export interface VueMachine {
     sessionDepuis: number | null;
     dernierContact: number | null;
     monitor: Monitor | null;
+    file: File;
+    /** Change à chaque donnée enregistrée en base : une version, pas une heure. */
+    enregistrements: number;
     journal: Ligne[];
+}
+
+/** Ce qui est demandé à la machine. */
+export interface File {
+    encours: Tache | null;
+    attente: Tache[];
+    /** La plus récente d'abord. */
+    finies: Tache[];
+    total: number;
+}
+
+export interface Tache {
+    id: string;
+    label: string;
+    etat: 'attente' | 'encours' | 'faite' | 'interrompue' | 'echouee' | 'annulee';
+    total: number;
+    faits: number;
+    motif: string | null;
+    creeA: number;
+    demarreA: number | null;
+    finiA: number | null;
 }
 
 export interface Monitor {
@@ -49,6 +73,12 @@ export interface Ligne extends Record<string, unknown> {
 export function recaler(vue: Vue, ici: number): Vue {
     const ecart = ici - vue.maintenant;
     const local = (t: number | null) => (t === null ? null : t + ecart);
+    const tache = (t: Tache) => ({
+        ...t,
+        creeA: t.creeA + ecart,
+        demarreA: local(t.demarreA),
+        finiA: local(t.finiA),
+    });
     const journal = (lignes: Ligne[]) => lignes.map((l) => ({ ...l, at: l.at + ecart }));
     return {
         ...vue,
@@ -60,9 +90,39 @@ export function recaler(vue: Vue, ici: number): Vue {
             sessionDepuis: local(m.sessionDepuis),
             dernierContact: local(m.dernierContact),
             monitor: m.monitor && { ...m.monitor, at: m.monitor.at + ecart },
+            file: {
+                ...m.file,
+                encours: m.file.encours && tache(m.file.encours),
+                attente: m.file.attente.map(tache),
+                finies: m.file.finies.map(tache),
+            },
             journal: journal(m.journal),
         })),
     };
+}
+
+/** Appelle l'API pour une machine ; un refus devient une erreur, avec la phrase du serveur. */
+export async function appeler<T>(
+    chemin: 'ecoute' | 'stats',
+    machine: string,
+    { corps, ...options }: Omit<RequestInit, 'body'> & { corps?: unknown } = {},
+): Promise<T> {
+    let reponse: Response;
+    let rendu: unknown;
+    try {
+        reponse = await fetch(`/api/${chemin}?machine=${encodeURIComponent(machine)}`, {
+            ...options,
+            ...(corps !== undefined && {
+                body: JSON.stringify(corps),
+                headers: { 'Content-Type': 'application/json' },
+            }),
+        });
+        rendu = await reponse.json();
+    } catch (cause) {
+        throw new Error('Le serveur ne répond pas.', { cause });
+    }
+    if (!reponse.ok) throw new Error((rendu as { error?: string }).error ?? `Le serveur a refusé (${reponse.status}).`);
+    return rendu as T;
 }
 
 export function nomMachine(m: VueMachine): string {

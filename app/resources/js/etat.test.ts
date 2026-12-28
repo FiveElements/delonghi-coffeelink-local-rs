@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 
-import { journalCommun, recaler, suivre, type Ligne, type Vue } from './etat';
+import { appeler, journalCommun, recaler, suivre, type Ligne, type Tache, type Vue } from './etat';
 
 const ligne = (id: number, at: number): Ligne => ({
     id,
@@ -10,6 +10,17 @@ const ligne = (id: number, at: number): Ligne => ({
     resume: 'r',
     repetitions: 1,
 });
+const TACHE: Tache = {
+    id: 't1',
+    label: 'Lecture',
+    etat: 'attente',
+    total: 3,
+    faits: 0,
+    motif: null,
+    creeA: 995_000,
+    demarreA: null,
+    finiA: null,
+};
 const MACHINE = {
     id: 'm1',
     label: null,
@@ -19,6 +30,8 @@ const MACHINE = {
     sessionDepuis: null,
     dernierContact: 990_000,
     monitor: null,
+    file: { encours: { ...TACHE, demarreA: 996_000 }, attente: [TACHE], finies: [], total: 2 },
+    enregistrements: 0,
     journal: [ligne(2, 995_000)],
 };
 const VUE: Vue = {
@@ -36,6 +49,9 @@ test("une horloge décalée ne change ni la durée restante ni l'âge d'un évé
             expect(machine.ecouteJusqua! - ici).toBe(300_000);
             expect(ici - machine.dernierContact!).toBe(10_000);
             expect(machine.sessionDepuis).toBeNull();
+            expect(ici - machine.file.encours!.demarreA!).toBe(4_000);
+            expect(ici - machine.file.attente[0].creeA).toBe(5_000);
+            expect(machine.file.attente[0].finiA).toBeNull();
         }
     }
 });
@@ -110,4 +126,14 @@ test('un onglet masqué ferme son flux et le rouvre à son retour', () => {
     page.dispatchEvent(new Event('visibilitychange'));
     expect(FauxFlux.ouverts).toHaveLength(2);
     arreter();
+});
+
+test('un refus du serveur garde sa phrase, une panne en a une', async () => {
+    const repondre = vi.fn();
+    vi.stubGlobal('fetch', repondre);
+    repondre.mockResolvedValueOnce(Response.json({ error: 'port fermé' }, { status: 409 }));
+    await expect(appeler('ecoute', 'm 1', { method: 'POST' })).rejects.toThrow('port fermé');
+    expect(repondre).toHaveBeenLastCalledWith('/api/ecoute?machine=m%201', { method: 'POST' });
+    repondre.mockResolvedValueOnce(new Response('<html>', { status: 502 }));
+    await expect(appeler('stats', 'm1')).rejects.toThrow('Le serveur ne répond pas.');
 });

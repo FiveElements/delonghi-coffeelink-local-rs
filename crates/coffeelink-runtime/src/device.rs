@@ -8,9 +8,9 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use coffeelink_core::ecam;
-use coffeelink_core::monitor;
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
+use coffeelink_core::taches::{AServir, Attente};
+use coffeelink_core::{ecam, monitor, parametres};
 use http_body_util::{BodyExt as _, Full, Limited};
 use hyper::body::{Body as _, Bytes, Incoming};
 use hyper::header::{CONNECTION, CONTENT_TYPE, HeaderValue};
@@ -25,9 +25,10 @@ use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
+use crate::depot::Contenu;
 use crate::etat::{EtatMachine, MonitorDate};
 use crate::machine::Machine;
-use crate::{Runtime, Sens, maintenant, millis};
+use crate::{Runtime, Sens, millis, secondes};
 
 const CORPS_MAX: usize = 64 * 1024;
 const CONNEXIONS_MAX: usize = 32;
@@ -263,24 +264,47 @@ fn commande(connexion: &Connexion) -> Reponse {
     }
 }
 
-fn prochaine_commande(e: &mut EtatMachine, demande: &str) -> (String, Option<&'static str>) {
+fn prochaine_commande(e: &mut EtatMachine, demande: &str) -> (String, Option<String>) {
     if e.session.is_none() {
         return ("{}".into(), None);
     }
+    e.file.contact(millis());
     if !e.ecoute_active() {
         e.visites = 0;
         return ("{}".into(), None);
     }
     let visite = e.visites;
     e.visites += 1;
-    let secondes = u32::try_from(maintenant().as_secs()).unwrap_or(u32::MAX);
     // Sans `device_connected` en tête puis régulièrement, la machine nous croit partis.
     if visite.is_multiple_of(5) {
-        return (propriete(e, "device_connected", &secondes.to_string(), None), Some("présence"));
+        return (propriete(e, "device_connected", &secondes().to_string(), None), Some("présence".into()));
     }
-    let valeur = ecam::valeur_datapoint(&ecam::demande_monitor(), secondes);
-    let id = format!("{:08x}", e.visites);
-    (propriete(e, demande, &valeur, Some(&id)), Some("demande de l'état (0x75)"))
+    e.commandes += 1;
+    let numero = e.commandes;
+    let (trame, resume) = match e.file.a_servir(millis()) {
+        AServir::Pas { tache, pas } => match &pas.attente {
+            Attente::Propriete => {
+                return (lecture_propriete(&pas.nom, numero), Some(format!("{tache} · {}", pas.nom)));
+            }
+            Attente::Reponse { trame, .. } | Attente::Fenetre { trame } => {
+                (trame.clone(), format!("{tache} · {}", pas.nom))
+            }
+        },
+        // Rien à faire partir : demander l'état tient la présence et ne change rien sur la machine.
+        AServir::Soutien | AServir::Rien => {
+            (ecam::valeur_datapoint(&ecam::demande_monitor(), secondes()), "demande de l'état (0x75)".into())
+        }
+    };
+    (propriete(e, demande, &trame, Some(&format!("{numero:08x}"))), Some(resume))
+}
+
+/// La machine répondra en envoyant la propriété, comme elle le fait d'elle-même.
+fn lecture_propriete(nom: &str, numero: u64) -> String {
+    json!({ "cmds": [{ "cmd": {
+        "cmd_id": numero, "method": "GET", "resource": format!("property.json?name={nom}"),
+        "data": "", "uri": "/local_lan/property/datapoint.json",
+    }}]})
+    .to_string()
 }
 
 fn propriete(e: &EtatMachine, nom: &str, valeur: &str, id: Option<&str>) -> String {
@@ -308,10 +332,13 @@ fn datapoint(connexion: &Connexion, corps: &[u8]) -> Reponse {
                     let mut lues = Vec::new();
                     match serde_json::from_str(&clair) {
                         Ok(json) => collecter(&json, &mut lues),
-                        Err(_) => e.noter(Sens::Entrant, "session", "datapoint authentique mais illisible (tronqué ?)"),
+                        Err(_) => match depuis_un_texte_tronque(&clair) {
+                            Some(lue) => lues.push(lue),
+                            None => e.noter(Sens::Entrant, "session", "datapoint authentique mais illisible"),
+                        },
                     }
                     for (nom, valeur) in lues {
-                        recevoir(e, &nom, &valeur);
+                        recevoir(&machine, e, &nom, &valeur);
                     }
                 }
                 Err(motif) => e.noter(Sens::Entrant, "session", format!("datapoint refusé : {motif}")),
@@ -336,18 +363,52 @@ fn collecter(v: &Value, sortie: &mut Vec<(String, String)>) {
     }
 }
 
-fn recevoir(e: &mut EtatMachine, nom: &str, valeur: &str) {
-    if !ecam::est_monitor(nom) {
+/// La machine coupe parfois un message trop long : la première paire complète reste bonne à prendre.
+fn depuis_un_texte_tronque(texte: &str) -> Option<(String, String)> {
+    fn champ<'a>(texte: &'a str, cle: &str) -> Option<(&'a str, &'a str)> {
+        let (_, suite) = texte.split_once(cle)?;
+        let suite = suite.trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+        suite.split_once('"')
+    }
+    let (nom, suite) = champ(texte, r#""name""#)?;
+    let (valeur, _) = champ(suite, r#""value""#)?;
+    Some((nom.to_owned(), valeur.to_owned()))
+}
+
+fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
+    if ecam::est_monitor(nom) {
+        match monitor::decoder(valeur) {
+            Ok(monitor) => {
+                e.noter(Sens::Entrant, "état", monitor.raw.clone());
+                e.monitor = Some(MonitorDate { at: millis(), monitor });
+            }
+            Err(erreur) => e.noter(Sens::Entrant, "état", format!("décodage impossible ({erreur})")),
+        }
+        // Même illisible, c'est bien la réponse qu'on attendait.
+        e.file.reponse_recue(ecam::MONITOR, millis());
+        return;
+    }
+    if nom != "data_response" {
+        e.file.propriete_recue(nom, millis());
         // Le nom seul : une valeur peut porter un numéro de série ou un nom saisi par l'utilisateur.
         e.noter(Sens::Entrant, "propriété", format!("{nom} (non décodée par ce prototype)"));
         return;
     }
-    match monitor::decoder(valeur) {
-        Ok(monitor) => {
-            e.noter(Sens::Entrant, "état", monitor.raw.clone());
-            e.monitor = Some(MonitorDate { at: millis(), monitor });
+    let commande = ecam::commande(valeur);
+    if let Some(commande) = commande {
+        e.file.reponse_recue(commande, millis());
+    }
+    if commande != Some(parametres::COMMANDE) {
+        let commande = commande.map_or_else(|| "illisible".into(), |c| format!("à 0x{c:02x}, non décodée"));
+        e.noter(Sens::Entrant, "réponse", commande);
+        return;
+    }
+    match parametres::decoder(valeur) {
+        Ok(releve) => {
+            e.noter(Sens::Entrant, "compteurs", format!("{} valeur(s) lue(s)", releve.len()));
+            machine.deposer(Contenu::Statistiques(releve));
         }
-        Err(erreur) => e.noter(Sens::Entrant, "état", format!("décodage impossible ({erreur})")),
+        Err(erreur) => e.noter(Sens::Entrant, "compteurs", format!("refusés ({erreur})")),
     }
 }
 

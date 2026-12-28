@@ -10,18 +10,24 @@
 //! ([`Runtime::ecouter`]), jamais un effet de bord du démarrage.
 
 mod annonce;
+mod depot;
 mod device;
 mod etat;
 mod machine;
 
 use std::net::{IpAddr, SocketAddr};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub use coffeelink_core::ecam::Generation;
+pub use coffeelink_core::taches::Enfilee;
+use coffeelink_core::taches::{Attente, DELAI_REPONSE, Genre, Pas, Rang, Tache};
+use coffeelink_core::{ecam, parametres};
 use tokio::sync::watch;
 
-use etat::EtatPort;
+pub use depot::{Contenu, Donnee};
+use etat::{EtatMachine, EtatPort};
 pub use etat::{Ligne, MonitorDate, Sens, Vue, VueMachine};
 pub use machine::ConfigMachine;
 use machine::Machine;
@@ -63,12 +69,12 @@ struct Interne {
 }
 
 impl Runtime {
-    /// La première machine est celle par défaut.
-    pub fn new(config: Config, machines: impl IntoIterator<Item = ConfigMachine>) -> Self {
+    /// La première machine est celle par défaut. Ce qui est lu sur les machines part dans `depot`.
+    pub fn new(config: Config, machines: impl IntoIterator<Item = ConfigMachine>, depot: &Sender<Donnee>) -> Self {
         let version = watch::Sender::new(0);
         Self(Arc::new(Interne {
             config,
-            machines: machines.into_iter().map(|c| Arc::new(Machine::new(c, version.clone()))).collect(),
+            machines: machines.into_iter().map(|c| Arc::new(Machine::new(c, version.clone(), depot.clone()))).collect(),
             port: Mutex::default(),
             version,
             ecoute: tokio::sync::Mutex::new(None),
@@ -105,26 +111,92 @@ impl Runtime {
     /// Le réglage manquant ou le port fermé, plutôt qu'un faux succès : s'annoncer sans port ouvert
     /// évincerait l'interlocuteur actuel de la machine sans pouvoir le remplacer.
     pub fn ecouter(&self, id: Option<&str>) -> Result<(), Refus> {
+        self.ecouter_pour(id, |_| Ok(()))
+    }
+
+    /// Fait accepter un travail par la machine, puis l'écoute le temps de le mener.
+    fn ecouter_pour<T>(
+        &self,
+        id: Option<&str>,
+        travail: impl FnOnce(&mut EtatMachine) -> Result<T, Refus>,
+    ) -> Result<T, Refus> {
         let machine = self.machine(id)?;
         if let Some(probleme) = self.probleme(machine) {
             return Err(Refus::Impossible(probleme));
         }
-        let lancer = machine.modifier(|e| {
+        let (accepte, lancer) = machine.modifier(|e| {
+            let accepte = travail(e)?;
             e.ecoute_jusqua = Some(Instant::now() + DUREE_ECOUTE);
-            !std::mem::replace(&mut e.annonce_en_cours, true)
-        });
+            Ok((accepte, !std::mem::replace(&mut e.annonce_en_cours, true)))
+        })?;
         if lancer {
             tokio::spawn(annonce::boucle(self.clone(), Arc::clone(machine)));
         }
-        Ok(())
+        Ok(accepte)
     }
 
+    /// Demande des compteurs, par plages (premier identifiant, quantité). Sans effet sur la machine.
+    ///
+    /// La machine énumère : un identifiant absent rend les suivants qui existent, dix au plus par
+    /// réponse.
+    ///
+    /// # Errors
+    ///
+    /// Comme [`Runtime::ecouter`], ou si la file est pleine.
+    pub fn lire_statistiques(&self, id: Option<&str>, plages: &[(u16, u8)]) -> Result<Enfilee, Refus> {
+        let secondes = secondes();
+        let pas = plages.iter().map(|&(premier, quantite)| {
+            let trame = ecam::valeur_datapoint(&parametres::demande(premier, quantite), secondes);
+            let attente = Attente::Reponse { trame, commande: parametres::COMMANDE };
+            Pas::new(format!("Compteurs {premier} (+{quantite})"), attente, DELAI_REPONSE)
+        });
+        let tache = Tache::new("Lecture des compteurs", Rang::LectureBasse, Genre::Lecture, pas.collect())
+            .avec_cle(format!("stats:{plages:?}"));
+        self.ecouter_pour(id, |e| {
+            let enfilee = e.file.enfiler(tache, millis()).map_err(|pleine| Refus::Impossible(pleine.to_string()))?;
+            let suite = if enfilee.fusionnee { "déjà demandée" } else { "demandée" };
+            e.noter(Sens::Systeme, "tâche", format!("{} · lecture des compteurs {suite}", enfilee.id));
+            Ok(enfilee)
+        })
+    }
+
+    /// Cesse de s'annoncer, et abandonne ce qui était demandé.
+    ///
     /// # Errors
     ///
     /// Si la machine est inconnue.
     pub fn arreter_ecoute(&self, id: Option<&str>) -> Result<(), Refus> {
-        self.machine(id)?.modifier(|e| e.ecoute_jusqua = None);
+        self.machine(id)?.modifier(|e| {
+            e.ecoute_jusqua = None;
+            e.file.annuler(None, "écoute arrêtée", millis());
+        });
         Ok(())
+    }
+
+    /// De quoi rendre compte d'un enregistrement : compté s'il a réussi, dit dans le journal sinon.
+    ///
+    /// Ne retient pas le runtime : celui qui enregistre s'arrête quand il disparaît.
+    pub fn temoin(&self) -> impl Fn(&str, Result<(), String>) + Send + 'static {
+        let runtime = Arc::downgrade(&self.0);
+        move |id, resultat| {
+            if let Some(interne) = runtime.upgrade()
+                && let Ok(machine) = Self(interne).machine(Some(id))
+            {
+                machine.modifier(|e| match resultat {
+                    Ok(()) => e.enregistrements += 1,
+                    Err(erreur) => e.noter(Sens::Systeme, "base", format!("donnée non enregistrée : {erreur}")),
+                });
+            }
+        }
+    }
+
+    /// L'identifiant de la machine désignée, ou de celle par défaut.
+    ///
+    /// # Errors
+    ///
+    /// Si la machine est inconnue.
+    pub fn identifiant(&self, id: Option<&str>) -> Result<&str, Refus> {
+        Ok(&self.machine(id)?.config.id)
     }
 
     pub fn vue(&self) -> Vue {
@@ -209,6 +281,10 @@ impl Runtime {
 
 fn maintenant() -> Duration {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+}
+
+fn secondes() -> u32 {
+    u32::try_from(maintenant().as_secs()).unwrap_or(u32::MAX)
 }
 
 fn millis() -> u64 {
