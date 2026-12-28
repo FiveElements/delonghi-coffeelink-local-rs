@@ -3,27 +3,53 @@
 Portage en Rust de [delonghi-coffeelink-local](https://github.com/FiveElements/delonghi-coffeelink-local) :
 piloter une machine à café De'Longhi ECAM (gamme *Coffee Link*) en local, sans cloud.
 
-> **État : en cours de démarrage.** Rien n'est encore utilisable ici. Pour piloter une machine,
-> utiliser la version Node.js ci-dessus.
+> **État : prototype en lecture seule**, pas encore essayé sur une vraie machine. Il ouvre la session
+> LAN et affiche l'état ; il ne prépare aucune boisson. Pour piloter une machine, utiliser la version
+> Node.js ci-dessus.
 
 > Projet personnel d'interopérabilité, sans aucun lien avec De'Longhi. « De'Longhi », « Coffee
 > Link » et « Ayla » appartiennent à leurs détenteurs respectifs.
 
-## Architecture prévue
+## Essayer le prototype
+
+Il faut Rust (la version est fixée par `rust-toolchain.toml`) et Node.js pour construire l'interface.
+
+```sh
+cd app
+cp .env.example .env        # puis renseigner COFFEELINK_SERVER_IP, MACHINE_IP, LANIP_KEY, LANIP_KEY_ID
+cargo run -- key:generate
+npm ci && npm run build
+cargo run                   # interface sur http://localhost:8000
+```
+
+**Arrêter d'abord le serveur Node.js** : la machine ne garde qu'un seul interlocuteur local. Rien ne
+lui est envoyé avant d'avoir lancé l'écoute depuis l'interface ; elle s'arrête seule après 5 minutes.
+La machine doit pouvoir joindre ce poste sur le port 3000 (pare-feu).
+
+### Reprendre la base de la version Node.js
+
+Le schéma est le même (v4). Travailler sur une **copie**, faite avec `VACUUM INTO` (copier le seul
+fichier `.db` perdrait les dernières écritures), et l'indiquer dans `DATABASE_FILE`. Une base plus
+ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à jour.
+
+`node scripts/verif-base.mjs <version Node.js> [base]` vérifie qu'un aller-retour ne perd rien.
+
+## Architecture
 
 | Composant | Rôle |
 |---|---|
-| `crates/coffeelink-core` | protocole ECAM, session LAN Ayla, ordonnanceur — pur, sans entrée/sortie |
-| `crates/coffeelink-runtime` | état des machines, port d'écoute de la machine, SQLite, journal |
-| `app` | interface et API : [Laravel Rust](https://laravel.com/rust), Inertia et React |
+| `crates/coffeelink-core` | protocole ECAM, session LAN Ayla — pur, sans entrée/sortie ; ordonnanceur à venir |
+| `crates/coffeelink-runtime` | port d'écoute commun, état et session de chaque machine, journal |
+| `crates/coffeelink-store` | base SQLite avec [Diesel](https://diesel.rs), au schéma v4 de la version Node.js |
+| `app` | interface et API : [Laravel Rust](https://laravel.com/rust), Inertia, React et [Astryx](https://github.com/meta/astryx) |
 
 En LAN mode, c'est la **machine** qui se connecte au serveur. Elle dispose de son propre port
 d'écoute, séparé de celui de l'interface.
 
 ## Sécurité
 
-Comme la version Node.js, ce serveur n'aura pas d'authentification : ne pas l'exposer sur Internet.
-La base contiendra les clés LAN des machines et doit être traitée comme un fichier de mots de passe.
+Comme la version Node.js, ce serveur n'a pas d'authentification : ne pas l'exposer sur Internet.
+Le fichier `app/.env` et la base contiennent les clés LAN : les traiter comme des fichiers de mots de passe.
 
 ## Licence
 

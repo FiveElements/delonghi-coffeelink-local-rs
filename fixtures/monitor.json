@@ -1,0 +1,2051 @@
+[
+ {
+  "valeur": "0BJ1DwRAAgEAAAJkAAAAAAA/+g==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 576,
+   "switches": [
+    {
+     "name": "WATER_LEVEL_LOW",
+     "label": "niveau d'eau bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 1,
+   "alarms": [
+    {
+     "bit": 0,
+     "name": "EMPTY_WATER_TANK",
+     "ignored": false
+    }
+   ],
+   "fonction": 0,
+   "etape": 2,
+   "pourcent": null,
+   "etapeCle": null,
+   "auRepos": true,
+   "raw": "d0 12 75 0f 04 40 02 01 00 00 02 64 00 00 00 00 00 3f fa"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQAAggABwAAAAAAAAA59g==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 512,
+   "switches": [
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 0,
+   "pourcent": null,
+   "etapeCle": null,
+   "auRepos": true,
+   "raw": "d0 12 75 0f 04 00 02 08 00 07 00 00 00 00 00 00 00 39 f6"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQgABwAAAAAAAADOZw==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 0,
+   "pourcent": null,
+   "etapeCle": null,
+   "auRepos": true,
+   "raw": "d0 12 75 0f 02 00 01 08 00 07 00 00 00 00 00 00 00 ce 67"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQAAggADAAAAAAAAADvWQ==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 512,
+   "switches": [
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 12,
+   "etape": 0,
+   "pourcent": null,
+   "etapeCle": null,
+   "auRepos": true,
+   "raw": "d0 12 75 0f 04 00 02 08 00 0c 00 00 00 00 00 00 00 ef 59"
+  }
+ },
+ {
+  "valeur": "0BJ1DwAAAAgABwAAAAAAAACc6A==",
+  "attendu": {
+   "stateByte": 0,
+   "switchBits": 0,
+   "switches": [],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 0,
+   "pourcent": null,
+   "etapeCle": null,
+   "auRepos": true,
+   "raw": "d0 12 75 0f 00 00 00 08 00 07 00 00 00 00 00 00 00 9c e8"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQgACgEAAAAAAAAgYg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 1,
+   "pourcent": 0,
+   "etapeCle": "chauffe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 00 0a 01 00 00 00 00 00 00 20 62"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgQEAAAAAAAAvQ==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 4,
+   "pourcent": 4,
+   "etapeCle": "lait",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 04 04 00 00 00 00 00 00 bd"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgQaAAAAAACamg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 4,
+   "pourcent": 26,
+   "etapeCle": "lait",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 04 1a 00 00 00 00 00 9a 9a"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgUmAAAAAAAGlA==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 5,
+   "pourcent": 38,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 05 26 00 00 00 00 00 06 94"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhABwQoAAAAAABoMg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 4,
+   "pourcent": 40,
+   "etapeCle": "mouture",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 07 04 28 00 00 00 00 00 68 32"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIEAQhABwYoAAAAAAAFBQ==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 260,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 6,
+   "pourcent": 40,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 04 01 08 40 07 06 28 00 00 00 00 00 05 05"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQhABwYoAAAAAAAD7w==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 6,
+   "pourcent": 40,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 40 07 06 28 00 00 00 00 00 03 ef"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQhABwgrAAAAAAD/hw==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 8,
+   "pourcent": 43,
+   "etapeCle": "infusion",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 40 07 08 2b 00 00 00 00 00 ff 87"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIEAQhABwkrAAAAAABBDA==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 260,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 9,
+   "pourcent": 43,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 04 01 08 40 07 09 2b 00 00 00 00 00 41 0c"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQhABws1AAAAAAC9Ig==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 53,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 40 07 0b 35 00 00 00 00 00 bd 22"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQhABwtAAAAAAAC7vw==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 64,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 40 07 0b 40 00 00 00 00 00 bb bf"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQhABwtVAAAAAADiOg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 85,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 40 07 0b 55 00 00 00 00 00 e2 3a"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQhABw1kAAAAAAApMw==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 13,
+   "pourcent": 100,
+   "etapeCle": "fini",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 40 07 0d 64 00 00 00 00 00 29 33"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIEAQhABw5kAAAAAAD3Ww==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 260,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 14,
+   "pourcent": 100,
+   "etapeCle": "fini",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 04 01 08 40 07 0e 64 00 00 00 00 00 f7 5b"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhABwAAAAAAAACRvg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 0,
+   "pourcent": null,
+   "etapeCle": null,
+   "auRepos": true,
+   "raw": "d0 12 75 0f 02 00 01 08 40 07 00 00 00 00 00 00 00 91 be"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQAAggABwQAAAAAAAD4MA==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 512,
+   "switches": [
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 4,
+   "pourcent": 0,
+   "etapeCle": "mouture",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 00 02 08 00 07 04 00 00 00 00 00 00 f8 30"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQEAggABwYAAAAAAACVBw==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 516,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 6,
+   "pourcent": 0,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 04 02 08 00 07 06 00 00 00 00 00 00 95 07"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwYAAAAAAACT7Q==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 6,
+   "pourcent": 0,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 06 00 00 00 00 00 00 93 ed"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwgFAAAAAADiZA==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 8,
+   "pourcent": 5,
+   "etapeCle": "infusion",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 08 05 00 00 00 00 00 e2 64"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQEAggABwgFAAAAAADkjg==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 516,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 8,
+   "pourcent": 5,
+   "etapeCle": "infusion",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 04 02 08 00 07 08 05 00 00 00 00 00 e4 8e"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwoFAAAAAACChw==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 10,
+   "pourcent": 5,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0a 05 00 00 00 00 00 82 87"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwsYAAAAAABuIQ==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 24,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 18 00 00 00 00 00 6e 21"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwslAAAAAAAP7g==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 37,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 25 00 00 00 00 00 0f ee"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwswAAAAAABWaw==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 48,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 30 00 00 00 00 00 56 6b"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwtFAAAAAABQ9g==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 69,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 45 00 00 00 00 00 50 f6"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwtHAAAAAADbtg==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 71,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 47 00 00 00 00 00 db b6"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwtUAAAAAAAP0g==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 84,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 54 00 00 00 00 00 0f d2"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwtZAAAAAABBkQ==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 89,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 59 00 00 00 00 00 41 91"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABwthAAAAAABjXw==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 97,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0b 61 00 00 00 00 00 63 5f"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQGAggABw1kAAAAAACBew==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 518,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 13,
+   "pourcent": 100,
+   "etapeCle": "fini",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 06 02 08 00 07 0d 64 00 00 00 00 00 81 7b"
+  }
+ },
+ {
+  "valeur": "0BJ1DwQEAggABw5kAAAAAABfEw==",
+  "attendu": {
+   "stateByte": 4,
+   "switchBits": 516,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 14,
+   "pourcent": 100,
+   "etapeCle": "fini",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 04 04 02 08 00 07 0e 64 00 00 00 00 00 5f 13"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQgABwQAAAAAAAAPoQ==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 4,
+   "pourcent": 0,
+   "etapeCle": "mouture",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 00 07 04 00 00 00 00 00 00 0f a1"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQgABwUAAAAAAAC3wA==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 5,
+   "pourcent": 0,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 00 07 05 00 00 00 00 00 00 b7 c0"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIEAQgABwYAAAAAAABilg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 260,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 6,
+   "pourcent": 0,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 04 01 08 00 07 06 00 00 00 00 00 00 62 96"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQgABwYAAAAAAABkfA==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 6,
+   "pourcent": 0,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 00 07 06 00 00 00 00 00 00 64 7c"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQgABwgFAAAAAAAV9Q==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 8,
+   "pourcent": 5,
+   "etapeCle": "infusion",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 00 07 08 05 00 00 00 00 00 15 f5"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIEAQgABwgFAAAAAAATHw==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 260,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 8,
+   "pourcent": 5,
+   "etapeCle": "infusion",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 04 01 08 00 07 08 05 00 00 00 00 00 13 1f"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIEAQgABwkFAAAAAACrfg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 260,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 9,
+   "pourcent": 5,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 04 01 08 00 07 09 05 00 00 00 00 00 ab 7e"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQgABwoFAAAAAAB1Fg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 10,
+   "pourcent": 5,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 00 07 0a 05 00 00 00 00 00 75 16"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQgABwsRAAAAAADRUg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 17,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 00 07 0b 11 00 00 00 00 00 d1 52"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQgABwscAAAAAACfEQ==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 28,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 00 07 0b 1c 00 00 00 00 00 9f 11"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQgABwtEAAAAAADixw==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 68,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 00 07 0b 44 00 00 00 00 00 e2 c7"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIGAQgABwthAAAAAACUzg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 262,
+   "switches": [
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 11,
+   "pourcent": 97,
+   "etapeCle": "cafe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 06 01 08 00 07 0b 61 00 00 00 00 00 94 ce"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIEAQgABw5kAAAAAACogg==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 260,
+   "switches": [
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": 7,
+   "etape": 14,
+   "pourcent": 100,
+   "etapeCle": "fini",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 04 01 08 00 07 0e 64 00 00 00 00 00 a8 82"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgEAAAAAAAB/uw==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 1,
+   "pourcent": 0,
+   "etapeCle": "chauffe",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 01 00 00 00 00 00 00 7f bb"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgMAAAAAAAAfWA==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 3,
+   "pourcent": 0,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 03 00 00 00 00 00 00 1f 58"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgQWAAAAAACReQ==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 4,
+   "pourcent": 22,
+   "etapeCle": "lait",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 04 16 00 00 00 00 00 91 79"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgRCAAAAAADnTA==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 4,
+   "pourcent": 66,
+   "etapeCle": "lait",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 04 42 00 00 00 00 00 e7 4c"
+  }
+ },
+ {
+  "valeur": "0BJ1DwIAAQhACgVaAAAAAABI6w==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 16392,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    }
+   ],
+   "fonction": 10,
+   "etape": 5,
+   "pourcent": 90,
+   "etapeCle": null,
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 00 01 08 40 0a 05 5a 00 00 00 00 00 48 eb"
+  }
+ },
+ {
+  "valeur": "0BJ1DwL/////Bwgy//8AAAAfyA==",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 65535,
+   "switches": [
+    {
+     "name": "WATER_SPOUT",
+     "label": "buse à eau"
+    },
+    {
+     "name": "MOTOR_UP",
+     "label": "moteur haut"
+    },
+    {
+     "name": "MOTOR_DOWN",
+     "label": "moteur bas"
+    },
+    {
+     "name": "COFFEE_WASTE_CONTAINER",
+     "label": "bac à marc"
+    },
+    {
+     "name": "WATER_TANK_ABSENT",
+     "label": "réservoir d'eau absent"
+    },
+    {
+     "name": "KNOB",
+     "label": "molette"
+    },
+    {
+     "name": "WATER_LEVEL_LOW",
+     "label": "niveau d'eau bas"
+    },
+    {
+     "name": "COFFEE_JUG",
+     "label": "verseuse"
+    },
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    },
+    {
+     "name": "CIOCCO_TANK",
+     "label": "carafe à lait (nettoyage)"
+    },
+    {
+     "name": "CLEAN_KNOB",
+     "label": "molette nettoyage"
+    },
+    {
+     "name": "DOOR_OPENED",
+     "label": "porte ouverte"
+    },
+    {
+     "name": "PREGROUND_DOOR_OPENED",
+     "label": "trappe café moulu ouverte"
+    }
+   ],
+   "alarmBits": 4294967295,
+   "alarms": [
+    {
+     "bit": 0,
+     "name": "EMPTY_WATER_TANK",
+     "ignored": false
+    },
+    {
+     "bit": 1,
+     "name": "COFFEE_WASTE_CONTAINER_FULL",
+     "ignored": false
+    },
+    {
+     "bit": 2,
+     "name": "DESCALE_ALARM",
+     "ignored": false
+    },
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    },
+    {
+     "bit": 4,
+     "name": "COFFE_GROUND_TOO_FINE",
+     "ignored": false
+    },
+    {
+     "bit": 5,
+     "name": "COFFEE_BEANS_EMPTY",
+     "ignored": false
+    },
+    {
+     "bit": 6,
+     "name": "MACHINE_TO_SERVICE",
+     "ignored": false
+    },
+    {
+     "bit": 7,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 8,
+     "name": "TOO_MUCH_COFFEE",
+     "ignored": false
+    },
+    {
+     "bit": 9,
+     "name": "COFFEE_INFUSER_MOTOR_NOT_WORKING",
+     "ignored": false
+    },
+    {
+     "bit": 10,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 11,
+     "name": "EMPTY_DRIP_TRAY",
+     "ignored": false
+    },
+    {
+     "bit": 12,
+     "name": "HYDRAULIC_CIRCUIT_PROBLEM",
+     "ignored": false
+    },
+    {
+     "bit": 13,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 14,
+     "name": "CLEAN_KNOB",
+     "ignored": false
+    },
+    {
+     "bit": 15,
+     "name": "COFFEE_BEANS_EMPTY_TWO",
+     "ignored": false
+    },
+    {
+     "bit": 16,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 17,
+     "name": "BEAN_HOPPER_ABSENT",
+     "ignored": false
+    },
+    {
+     "bit": 18,
+     "name": "GRID_PRESENCE",
+     "ignored": false
+    },
+    {
+     "bit": 19,
+     "name": "INFUSER_SENSE",
+     "ignored": false
+    },
+    {
+     "bit": 20,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 21,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 22,
+     "name": "EXPANSION_SUBMODULES_PROB",
+     "ignored": false
+    },
+    {
+     "bit": 23,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 24,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 25,
+     "name": "CONDENSE_FAN_PROBLEM",
+     "ignored": false
+    },
+    {
+     "bit": 26,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 27,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 28,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 29,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 30,
+     "name": null,
+     "ignored": true
+    },
+    {
+     "bit": 31,
+     "name": null,
+     "ignored": true
+    }
+   ],
+   "fonction": 7,
+   "etape": 8,
+   "pourcent": 50,
+   "etapeCle": "infusion",
+   "auRepos": false,
+   "raw": "d0 12 75 0f 02 ff ff ff ff 07 08 32 ff ff 00 00 00 1f c8"
+  }
+ },
+ {
+  "valeur": "0Ap1DwIAAQgANDk=",
+  "attendu": {
+   "stateByte": 2,
+   "switchBits": 256,
+   "switches": [
+    {
+     "name": "IFD_CARAFFE",
+     "label": "carafe à lait (mousse)"
+    }
+   ],
+   "alarmBits": 8,
+   "alarms": [
+    {
+     "bit": 3,
+     "name": "REPLACE_WATER_FILTER",
+     "ignored": false
+    }
+   ],
+   "fonction": null,
+   "etape": null,
+   "pourcent": null,
+   "etapeCle": null,
+   "auRepos": null,
+   "raw": "d0 0a 75 0f 02 00 01 08 00 34 39"
+  }
+ }
+]

@@ -1,0 +1,197 @@
+import { useCallback, useEffect, useState } from 'react';
+
+/** Miroir de `Vue` dans `crates/coffeelink-runtime/src/etat.rs`. */
+export interface Vue {
+    /** Heure du serveur au moment de l'envoi. */
+    maintenant: number;
+    /** 0 tant que le port réservé aux machines est fermé. */
+    port: number;
+    journal: Ligne[];
+    machines: VueMachine[];
+}
+
+export interface VueMachine {
+    id: string;
+    label: string | null;
+    probleme: string | null;
+    dsn: string | null;
+    ecouteJusqua: number | null;
+    sessionDepuis: number | null;
+    dernierContact: number | null;
+    monitor: Monitor | null;
+    journal: Ligne[];
+}
+
+export interface Monitor {
+    at: number;
+    stateByte: number;
+    switches: { name: string; label: string }[];
+    alarms: { bit: number; name: string | null; ignored: boolean }[];
+    pourcent: number | null;
+    etapeCle: string | null;
+    auRepos: boolean | null;
+}
+
+export interface Ligne extends Record<string, unknown> {
+    id: number;
+    at: number;
+    sens: 'entrant' | 'sortant' | 'systeme';
+    sujet: string;
+    resume: string;
+    repetitions: number;
+}
+
+/**
+ * Ramène toutes les heures du serveur à l'horloge de ce navigateur.
+ *
+ * Une tablette mal réglée jugerait sinon l'écoute déjà finie, ou un vieil état encore frais.
+ */
+export function recaler(vue: Vue, ici: number): Vue {
+    const ecart = ici - vue.maintenant;
+    const local = (t: number | null) => (t === null ? null : t + ecart);
+    const journal = (lignes: Ligne[]) => lignes.map((l) => ({ ...l, at: l.at + ecart }));
+    return {
+        ...vue,
+        maintenant: ici,
+        journal: journal(vue.journal),
+        machines: vue.machines.map((m) => ({
+            ...m,
+            ecouteJusqua: local(m.ecouteJusqua),
+            sessionDepuis: local(m.sessionDepuis),
+            dernierContact: local(m.dernierContact),
+            monitor: m.monitor && { ...m.monitor, at: m.monitor.at + ecart },
+            journal: journal(m.journal),
+        })),
+    };
+}
+
+export function nomMachine(m: VueMachine): string {
+    return m.label || (m.id === 'm1' ? 'Machine' : `Machine ${m.id}`);
+}
+
+/** Tous les journaux en un seul, du plus récent au plus ancien ; `qui` dit d'où vient la ligne. */
+export function journalCommun(vue: Vue): (Ligne & { qui: string })[] {
+    const deMachines = vue.machines.flatMap((m) => m.journal.map((l) => ({ ...l, qui: nomMachine(m) })));
+    const duPort = vue.journal.map((l) => ({ ...l, qui: 'Serveur' }));
+    return [...deMachines, ...duPort].sort((a, b) => b.at - a.at || b.id - a.id);
+}
+
+const REPRISE_MIN = 1_000;
+const REPRISE_MAX = 30_000;
+
+/**
+ * Suit le flux d'état ; rend de quoi l'arrêter.
+ *
+ * Le navigateur reprend seul après une coupure, mais abandonne pour de bon si le serveur a refusé
+ * la connexion : c'est à nous de rouvrir. Un onglet masqué rend sa place, comptée des deux côtés.
+ */
+export function suivre(recevoir: (vue: Vue) => void, brancher: (branche: boolean) => void): () => void {
+    let flux: EventSource | null = null;
+    let reprise: ReturnType<typeof setTimeout> | undefined;
+    let delai = REPRISE_MIN;
+
+    function fermer() {
+        clearTimeout(reprise);
+        flux?.close();
+        flux = null;
+    }
+    function ouvrir() {
+        fermer();
+        const source = new EventSource('/api/events');
+        flux = source;
+        source.addEventListener('etat', (e: MessageEvent<string>) => recevoir(JSON.parse(e.data) as Vue));
+        source.addEventListener('open', () => {
+            delai = REPRISE_MIN;
+            brancher(true);
+        });
+        source.addEventListener('error', () => {
+            brancher(false);
+            if (source.readyState !== EventSource.CLOSED) return;
+            clearTimeout(reprise);
+            reprise = setTimeout(ouvrir, delai);
+            delai = Math.min(delai * 2, REPRISE_MAX);
+        });
+    }
+    function selonVisibilite() {
+        if (document.hidden) fermer();
+        else if (!flux) ouvrir();
+    }
+
+    document.addEventListener('visibilitychange', selonVisibilite);
+    selonVisibilite();
+    return () => {
+        document.removeEventListener('visibilitychange', selonVisibilite);
+        fermer();
+    };
+}
+
+/** L'état poussé par le serveur, et si le flux est branché : un écran figé doit se dire figé. */
+export function useEtat(initial: Vue): { vue: Vue; branche: boolean; recevoir: (vue: Vue) => void } {
+    const [vue, setVue] = useState(() => recaler(initial, Date.now()));
+    const [branche, setBranche] = useState(true);
+    const recevoir = useCallback((v: Vue) => setVue(recaler(v, Date.now())), []);
+    useEffect(() => suivre(recevoir, setBranche), [recevoir]);
+    return { vue, branche, recevoir };
+}
+
+/** L'heure courante, rafraîchie chaque seconde : un état vieillit même quand rien n'arrive. */
+export function useMaintenant(): number {
+    const [maintenant, setMaintenant] = useState(() => Date.now());
+    useEffect(() => {
+        const minuteur = setInterval(() => setMaintenant(Date.now()), 1000);
+        return () => clearInterval(minuteur);
+    }, []);
+    return maintenant;
+}
+
+/** Au-delà, un état lu n'est plus présenté comme actuel (ms). */
+export const AGE_PERIME = 90_000;
+/** Une progression se périme bien plus vite : une barre figée affirmerait une préparation en cours. */
+export const AGE_PROGRESSION = 20_000;
+
+export function libelleEtat(octet: number): string {
+    if (octet === 0x04) return 'En veille';
+    if (octet === 0x00) return 'En chauffe';
+    if (octet === 0x02) return 'Prête';
+    return `Allumée (état 0x${octet.toString(16).padStart(2, '0')})`;
+}
+
+const ETAPES: Record<string, string> = {
+    chauffe: 'Chauffe',
+    mouture: 'Mouture',
+    infusion: 'Infusion',
+    cafe: 'Écoulement du café',
+    lait: 'Écoulement du lait',
+    eauChaude: "Écoulement de l'eau chaude",
+    fini: 'Terminée',
+};
+
+export function libelleEtape(cle: string | null): string {
+    return (cle && ETAPES[cle]) || 'Préparation en cours';
+}
+
+const ALARMES: Record<string, string> = {
+    EMPTY_WATER_TANK: "Réservoir d'eau vide",
+    COFFEE_WASTE_CONTAINER_FULL: 'Bac à marc plein',
+    DESCALE_ALARM: 'Détartrage nécessaire',
+    REPLACE_WATER_FILTER: 'Filtre à eau à remplacer',
+    COFFE_GROUND_TOO_FINE: 'Mouture trop fine',
+    COFFEE_BEANS_EMPTY: 'Bac à grains vide',
+    MACHINE_TO_SERVICE: 'Entretien nécessaire',
+    TOO_MUCH_COFFEE: 'Trop de café',
+    COFFEE_INFUSER_MOTOR_NOT_WORKING: "Moteur de l'infuseur en panne",
+    EMPTY_DRIP_TRAY: 'Bac d’égouttage à vider',
+    HYDRAULIC_CIRCUIT_PROBLEM: 'Problème du circuit hydraulique',
+    CLEAN_KNOB: 'Molette sur nettoyage',
+    COFFEE_BEANS_EMPTY_TWO: 'Second bac à grains vide',
+    BEAN_HOPPER_ABSENT: 'Bac à grains absent',
+    GRID_PRESENCE: 'Grille à vérifier',
+    INFUSER_SENSE: 'Infuseur à vérifier',
+    EXPANSION_SUBMODULES_PROB: "Problème d'un module d'extension",
+    CONDENSE_FAN_PROBLEM: 'Problème du ventilateur',
+};
+
+/** Un bit que l'app officielle ignore est montré comme tel, jamais nommé au hasard. */
+export function libelleAlarme(a: Monitor['alarms'][number]): string {
+    return a.name ? (ALARMES[a.name] ?? a.name) : `Bit ${a.bit}, ignoré par l'application officielle`;
+}

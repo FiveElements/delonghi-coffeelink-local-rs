@@ -1,0 +1,41 @@
+{
+ "version": 4,
+ "objets": [
+  {
+   "name": "bean_images",
+   "sql": "CREATE TABLE bean_images (\n  machine TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE,\n  id      TEXT NOT NULL,\n  mime    TEXT NOT NULL,\n  bytes   BLOB NOT NULL,\n  at      INTEGER NOT NULL,\n  PRIMARY KEY (machine, id)\n) STRICT"
+  },
+  {
+   "name": "bean_systems",
+   "sql": "CREATE TABLE bean_systems (\n  machine TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE,\n  idx     INTEGER NOT NULL,\n  at      INTEGER NOT NULL,\n  data    TEXT NOT NULL,\n  PRIMARY KEY (machine, idx)\n) STRICT"
+  },
+  {
+   "name": "machines",
+   "sql": "CREATE TABLE machines (\n  id        TEXT PRIMARY KEY,\n  createdAt INTEGER NOT NULL,\n  data      TEXT NOT NULL\n) STRICT"
+  },
+  {
+   "name": "mcp_tokens",
+   "sql": "CREATE TABLE mcp_tokens (\n  id           INTEGER PRIMARY KEY,\n  name         TEXT NOT NULL,\n  token_hash   TEXT NOT NULL UNIQUE,\n  scopes       TEXT NOT NULL,\n  created_at   INTEGER NOT NULL,\n  last_used_at INTEGER,\n  revoked_at   INTEGER\n) STRICT"
+  },
+  {
+   "name": "meta",
+   "sql": "CREATE TABLE meta (\n  machine TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE,\n  key     TEXT NOT NULL,\n  value   TEXT NOT NULL,\n  at      INTEGER NOT NULL,\n  PRIMARY KEY (machine, key)\n) STRICT"
+  },
+  {
+   "name": "props",
+   "sql": "CREATE TABLE props (\n  machine TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE,\n  name    TEXT NOT NULL,\n  at      INTEGER NOT NULL,\n  kind    TEXT,\n  data    TEXT NOT NULL,\n  PRIMARY KEY (machine, name)\n) STRICT"
+  },
+  {
+   "name": "recipes",
+   "sql": "CREATE TABLE recipes (\n  machine   TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE,\n  id        TEXT NOT NULL,\n  updatedAt INTEGER NOT NULL,\n  data      TEXT NOT NULL,\n  PRIMARY KEY (machine, id)\n) STRICT"
+  },
+  {
+   "name": "settings",
+   "sql": "CREATE TABLE settings (\n  key   TEXT PRIMARY KEY,\n  value TEXT NOT NULL,\n  at    INTEGER NOT NULL\n) STRICT"
+  },
+  {
+   "name": "stats",
+   "sql": "CREATE TABLE stats (\n  machine TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE,\n  id      INTEGER NOT NULL,\n  value   INTEGER NOT NULL,\n  at      INTEGER NOT NULL,\n  PRIMARY KEY (machine, id)\n) STRICT"
+  }
+ ]
+}

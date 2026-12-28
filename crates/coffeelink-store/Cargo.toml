@@ -1,0 +1,23 @@
+[package]
+name = "coffeelink-store"
+description = "Base SQLite du serveur, au schéma v4 partagé avec la version Node.js."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+diesel = { version = "2.4", default-features = false, features = ["sqlite", "std"] }
+# SQLite est compilé avec le projet : rien à installer, et la même version partout.
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
+# L'ordre et la valeur exacte des champs que nous ne connaissons pas doivent survivre à une réécriture.
+serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

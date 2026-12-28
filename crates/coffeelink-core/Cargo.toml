@@ -1,0 +1,23 @@
+[package]
+name = "coffeelink-core"
+description = "Protocole des machines ECAM : session LAN Ayla et trames. Pur : ni entrée/sortie, ni horloge."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Rien ici ne doit parler au réseau, au disque ou à l'horloge : c'est ce qui rend ce crate
+# vérifiable sans cafetière. Une dépendance comme tokio n'y a pas sa place.
+[dependencies]
+aes = "0.9"
+base64.workspace = true
+cbc = "0.2"
+hmac = "0.13"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+thiserror.workspace = true
+
+[lints]
+workspace = true
