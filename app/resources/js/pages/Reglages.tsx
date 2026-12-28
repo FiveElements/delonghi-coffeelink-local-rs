@@ -20,6 +20,7 @@ import { useLecture } from '../boissons';
 import { Confirmer } from '../Confirmer';
 import type { Vue, VueMachine } from '../etat';
 import { Avancement, ParMachine } from '../ParMachine';
+import { ReglageConfirmations } from '../ReglageConfirmations';
 import {
     ecart,
     enClair,
@@ -238,6 +239,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                     <Text color="secondary">{absents.join(' · ')}. Ces réglages ne sont jamais écrits.</Text>
                 </VStack>
             )}
+            <ReglageConfirmations />
             <Confirmer {...actions} />
         </VStack>
     );

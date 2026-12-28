@@ -12,7 +12,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Coffee, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { memo, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import {
     bornes,
@@ -35,6 +35,7 @@ import { Editeur } from '../boissons/Editeur';
 import { Suivi } from '../boissons/Suivi';
 import { Cadre } from '../Cadre';
 import { ChoixMachine } from '../ChoixMachine';
+import { confirmationRequise, type Geste } from '../confirmations';
 import { appeler, useEtat, useMaintenant, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
 
@@ -56,6 +57,9 @@ const HAUTEUR_CARTE = 300;
 
 /** De quoi remplir l'écran pendant le chargement. */
 const ATTENTE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** Le temps que l'état poussé par le serveur désactive les boutons (ms). */
+const ANTI_REBOND = 1500;
 
 const AVERTISSEMENT = "Vérifier qu'une tasse est en place : la boisson coule dès que la machine reçoit la commande.";
 
@@ -202,6 +206,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
     const [demande, setDemande] = useState<Demande | null>(null);
     const [envoi, setEnvoi] = useState(false);
     const [echec, setEchec] = useState<string | null>(null);
+    const envoiDirect = useRef(false);
 
     const [coulait, setCoulait] = useState<string | null>(null);
     const suivi = suivre(machine, maintenant, coulait);
@@ -237,8 +242,20 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
         }
     }
 
+    /** La question peut avoir été retirée pour ce geste, dans ce navigateur. */
+    function demanderSauf(geste: Geste, d: Demande) {
+        if (confirmationRequise(geste)) {
+            setDemande(d);
+            return;
+        }
+        // Sans la question, un double appui lancerait deux boissons.
+        if (envoiDirect.current) return;
+        envoiDirect.current = true;
+        void confirmer(d).finally(() => setTimeout(() => (envoiDirect.current = false), ANTI_REBOND));
+    }
+
     function demanderPreparation(nom: string, detail: string, corps: object) {
-        setDemande({
+        demanderSauf('dispense', {
             titre: `Préparer « ${nom} » ?`,
             description: `${detail} ${AVERTISSEMENT}`,
             action: 'Préparer',
@@ -280,7 +297,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
     }
 
     function alimenter(allumer: boolean) {
-        setDemande({
+        demanderSauf('power', {
             titre: allumer ? 'Allumer la machine ?' : 'Éteindre la machine ?',
             description: allumer
                 ? "L'allumage déclenche un rinçage : de l'eau chaude coule par la buse."
