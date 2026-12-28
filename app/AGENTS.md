@@ -26,6 +26,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `resources/js/pages/` — pages Inertia ; `resources/js/etat.ts` — état reçu par SSE ;
   `resources/js/compteurs.ts` — compteurs relus dans la base ; `resources/js/boissons.ts` et
   `resources/js/boissons/` — boissons, recettes et suivi d'une préparation.
+- `resources/theme/coffeelink.ts` — thème, seul endroit où se règle une couleur ou une taille ; `npm run theme` le
+  régénère dans `genere/`. Règles d'écran : `../DESIGN.md`.
 - `src/grains.rs`, `resources/js/grains/` — configurations mémorisées et visuels des grains ; les
   trames sont dans `coffeelink-core`. Illustrations de `public/grains/` : propriété de De'Longhi.
 - `tests/` — tests HTTP (`#[laravel::test]`).
