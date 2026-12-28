@@ -1,0 +1,20 @@
+services:
+  coffeelink:
+    build: .
+    image: delonghi-coffeelink-rs:0.1.0
+    container_name: delonghi-coffeelink-rs
+    init: true
+    restart: unless-stopped
+    # APP_KEY et COFFEELINK_SERVER_IP au moins : voir README.md. Ce fichier est un secret.
+    env_file: .env.docker
+    ports:
+      # Pas d'authentification : l'interface reste réservée à ce poste.
+      - "127.0.0.1:8000:8000"
+      # Le port annoncé à la machine : le même des deux côtés.
+      - "3000:3000"
+    volumes:
+      - donnees:/data
+
+volumes:
+  donnees:
+    name: delonghi-coffeelink-rs-data

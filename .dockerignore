@@ -1,0 +1,13 @@
+# Tout est exclu, sauf ce que l'image compile : ni secret ni base ne peut y entrer par oubli.
+*
+!Cargo.toml
+!Cargo.lock
+!app
+!crates
+**/.env
+**/.env.*
+**/*.db*
+**/node_modules
+app/public/build
+app/storage
+app/.agents

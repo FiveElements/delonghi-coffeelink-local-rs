@@ -26,6 +26,30 @@ cargo run                   # interface sur http://localhost:8000
 lui est envoyé avant d'avoir lancé l'écoute depuis l'interface ; elle s'arrête seule après 5 minutes.
 La machine doit pouvoir joindre ce poste sur le port 3000 (pare-feu).
 
+### Avec Docker
+
+Créer `.env.docker` à la racine (jamais commité : c'est un secret) :
+
+```ini
+# base64: suivi de la sortie de `openssl rand -base64 32`
+APP_KEY=base64:…
+# Adresse de l'hôte, joignable depuis la machine
+COFFEELINK_SERVER_IP=192.168.x.x
+# Docker Desktop masque l'adresse de la machine : celle à indiquer est dans le journal (« refusée depuis … »).
+# Toute connexion au port 3000 passe alors ce filtre ; la clé LAN reste exigée.
+MACHINE_SOURCE_IP=172.18.0.1
+```
+
+`MACHINE_IP`, `LANIP_KEY` et `LANIP_KEY_ID` s'y ajoutent si la base ne les contient pas. Puis :
+
+```sh
+docker compose up -d --build    # interface sur http://localhost:8000, réservée à ce poste
+docker compose logs -f
+docker compose down             # la base reste dans le volume delonghi-coffeelink-rs-data
+```
+
+Le pare-feu de l'hôte doit laisser la machine joindre le port 3000.
+
 ### Reprendre la base de la version Node.js
 
 Le schéma est le même (v4). Travailler sur une **copie**, faite avec `VACUUM INTO` (copier le seul
