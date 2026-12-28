@@ -39,7 +39,7 @@ const PERSISTANT = "L'écriture reste dans la machine. Elle est relue ensuite : 
 const SANS_DESSIN =
     "Le dessin actuel est inconnu et serait remplacé : lire d'abord les noms. Certains emplacements ne le donnent jamais.";
 
-const COLONNES = { minWidth: 280, max: 3 };
+const COLONNES = { minWidth: 320, max: 3 };
 
 /** Le temps de lire la base : des fiches de la hauteur ordinaire. */
 const ATTENTE = [0, 1, 2, 3, 4];
