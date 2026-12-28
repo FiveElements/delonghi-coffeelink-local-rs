@@ -8,8 +8,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 
 - La machine ne garde qu'**un seul** interlocuteur local : ne jamais lancer l'écoute pendant que le
   serveur Node.js la pilote.
-- Le prototype est en **lecture seule** : les seules trames ECAM émises sont la demande d'état
-  (`0x75`) et la lecture des paramètres (`0xA2`). Une commande servie n'est jamais renvoyée d'office.
+- **Lecture seule par défaut** : tout ce qui agit sur la machine est un `Genre::Commande`, refusé sans
+  `COFFEELINK_COMMANDES=true`. Une commande servie n'est jamais renvoyée d'office.
 - Ne jamais écrire une clé LAN dans un journal, une réponse HTTP, un test ou un commit.
 - Le schéma SQLite reste **v4** tant qu'un retour à la version Node.js doit rester possible. Diesel est
   synchrone : jamais d'écriture sous le verrou d'une session.
@@ -24,6 +24,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `src/http/` — handlers et middlewares ; `src/routes/` — `web.rs`, `api.rs`.
 - `resources/js/pages/` — pages Inertia ; `resources/js/etat.ts` — état reçu par SSE ;
   `resources/js/compteurs.ts` — compteurs relus dans la base.
+- `src/grains.rs`, `resources/js/grains/` — configurations mémorisées et visuels des grains ; les
+  trames sont dans `coffeelink-core`. Illustrations de `public/grains/` : propriété de De'Longhi.
 - `tests/` — tests HTTP (`#[laravel::test]`).
 
 ## Commandes
