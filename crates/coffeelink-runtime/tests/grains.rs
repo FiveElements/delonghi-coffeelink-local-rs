@@ -118,7 +118,9 @@ async fn un_balayage_avance_aux_reponses_de_la_machine() {
     machine.pousser("d253_beansystem_3", &profil).await;
     assert_eq!(machine.visiter().await, format!("property.json?name={PROPRIETE_SYNC}"));
     machine.pousser(PROPRIETE_SYNC, &synchro).await;
-    assert_eq!(rt.vue().machines[0].file.encours.as_ref().unwrap().faits, 3);
+    // Finie, la tâche peut déjà avoir quitté `encours`.
+    let file = rt.vue().machines.swap_remove(0).file;
+    assert_eq!(file.encours.or_else(|| file.finies.into_iter().next()).unwrap().faits, 3);
 
     // La valeur quelconque est gardée à part, sans passer pour un profil.
     let contenus: Vec<_> =

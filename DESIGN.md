@@ -20,7 +20,7 @@ s'efface. L'idée directrice est la **tôle émaillée** : vert émail, fonds c�
 | Céladon | `--color-background-muted` | derrière un dessin de boisson ou de café |
 | Ambre | `warning` | la machine demande quelque chose |
 
-Chaque couleur est une paire clair/sombre. Contraste minimal : 4,5:1 pour le texte, 3:1 pour un bord de champ.
+Chaque couleur est une paire clair/sombre. Le menu permet d'imposer l'un ou l'autre, ou de suivre l'appareil (`apparence.ts`). Contraste minimal : 4,5:1 pour le texte, 3:1 pour un bord de champ.
 Une couleur ne porte jamais seule un sens : un mot l'accompagne.
 
 ## Typographie
