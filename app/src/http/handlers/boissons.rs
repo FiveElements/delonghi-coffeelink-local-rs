@@ -149,7 +149,8 @@ pub async fn tout_lire(
             demander_modele(&runtime, machine)?,
             runtime.lire_proprietes(machine, "Profils · noms et ordre", &proprietes_de_profil())?,
             runtime.lire_proprietes(machine, &format!("Boissons · profil {profil}"), &boissons)?,
-            runtime.lire_statistiques(machine, &TOUTES_LES_PLAGES)?,
+            runtime.lire_sommes(machine)?.enfilee,
+            runtime.lire_statistiques(machine, &TOUTES_LES_PLAGES, false)?,
         ])
     };
     Ok(match taches() {

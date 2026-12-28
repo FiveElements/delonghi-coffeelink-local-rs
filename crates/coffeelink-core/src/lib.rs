@@ -2,6 +2,7 @@
 
 pub mod boisson;
 pub mod catalogue;
+pub mod compteurs;
 pub mod ecam;
 pub mod grains;
 pub mod monitor;
@@ -11,6 +12,7 @@ pub mod profils;
 pub mod recettes;
 pub mod reglages;
 pub mod session;
+pub mod sommes;
 pub mod taches;
 pub mod transfert;
 

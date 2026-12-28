@@ -3,10 +3,9 @@
 use coffeelink_core::ecam::{self, Generation, MODES_MONITOR};
 use coffeelink_core::reglages::{self, Ordre, REGLAGES, reglage};
 use coffeelink_core::taches::{Attente, DELAI_REPONSE, Enfilee, Genre, Pas, Rang, Tache};
-use serde::Serialize;
 
 use crate::depot::Contenu;
-use crate::etat::EtatMachine;
+use crate::etat::{EtatMachine, ReponseBrute};
 use crate::machine::Machine;
 use crate::{Refus, Runtime, Sens, dater, millis};
 
@@ -14,13 +13,6 @@ use crate::{Refus, Runtime, Sens, dater, millis};
 const FENETRE: u64 = 20_000;
 /// Au début du libellé de tout ce qui lit ou écrit un réglage.
 const REGLAGE: &str = "Réglage";
-
-/// Une réponse de la machine, telle quelle.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ReponseBrute {
-    pub at: u64,
-    pub hex: String,
-}
 
 impl Runtime {
     /// # Errors
@@ -118,8 +110,7 @@ impl Runtime {
     ///
     /// Si la machine est inconnue.
     pub fn derniere_reponse(&self, id: Option<&str>) -> Result<Option<ReponseBrute>, Refus> {
-        let lue = self.machine(id)?.etat().derniere_reponse.clone();
-        Ok(lue.map(|(at, hex)| ReponseBrute { at, hex }))
+        Ok(self.machine(id)?.etat().derniere_reponse.clone())
     }
 }
 

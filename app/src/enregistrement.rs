@@ -34,6 +34,9 @@ fn ranger(base: &Base, donnee: &Donnee) -> Result<()> {
             let releve: Vec<_> = releve.iter().map(|&(id, valeur)| (i64::from(id), i64::from(valeur))).collect();
             machine.enregistrer_statistiques(&releve, at)
         }
+        Contenu::Sommes(sommes) => {
+            machine.enregistrer_sommes(&objet(serde_json::to_value(sommes)?)?, at).map(|_precedentes| ())
+        }
         Contenu::Dsn(dsn) => machine.definir_dsn(dsn, at),
         // Les mêmes lignes que la version Node.js, qui doit pouvoir reprendre la base.
         Contenu::Grain { propriete, profil } => {

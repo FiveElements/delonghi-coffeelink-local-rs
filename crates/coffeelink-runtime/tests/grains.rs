@@ -120,7 +120,9 @@ async fn un_balayage_avance_aux_reponses_de_la_machine() {
     machine.pousser(PROPRIETE_SYNC, &synchro).await;
     assert_eq!(rt.vue().machines[0].file.encours.as_ref().unwrap().faits, 3);
 
-    let contenus: Vec<_> = donnees.try_iter().map(|d| d.contenu).collect();
+    // La valeur quelconque est gardée à part, sans passer pour un profil.
+    let contenus: Vec<_> =
+        donnees.try_iter().map(|d| d.contenu).filter(|c| !matches!(c, Contenu::Propriete { .. })).collect();
     let [Contenu::Grain { propriete, profil }, Contenu::Grain { .. }, Contenu::SynchroGrains(synchro)] = &contenus[..]
     else {
         panic!("{contenus:?}")

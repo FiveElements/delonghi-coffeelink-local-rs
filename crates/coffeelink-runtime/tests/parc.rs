@@ -195,7 +195,7 @@ async fn la_generation_change_sans_couper_la_session() {
     let port = rt.demarrer().await.unwrap();
     let mut appareil = Appareil::connecter(1, port).await;
     assert_eq!(appareil.ouvrir(CLE_1, 41).await, 200);
-    rt.lire_statistiques(None, &[(100, 10)]).unwrap();
+    rt.lire_statistiques(None, &[(100, 10)], false).unwrap();
     cafe(&rt, "m1");
     rt.synchroniser([ConfigMachine { generation: Generation::Striker, ..machine(1) }]);
     let file = vue(&rt, "m1").file;

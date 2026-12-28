@@ -1,0 +1,1539 @@
+{
+ "compteurs": [
+  [
+   "d700_tot_bev_b",
+   {
+    "cle": "beverageBlack",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d701_tot_bev_b",
+   {
+    "cle": "beverageBlack",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d701_tot_bev_bw",
+   {
+    "cle": "beverageHotMilk",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d702_tot_bev_other",
+   {
+    "cle": "bevOther",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d703_tot_bev_w",
+   {
+    "cle": "bevWater",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d719_id22_tea",
+   {
+    "cle": null,
+    "boisson": 22,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Thé",
+    "slug": "tea"
+   }
+  ],
+  [
+   "d731_tot_mug_hot",
+   {
+    "cle": "mugHot",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d732_tot_mug_cold",
+   {
+    "cle": "mugCold",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d733_tot_bev_counters",
+   {
+    "cle": "bevCounters",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d553_water_tot_qty",
+   {
+    "cle": "waterLitres",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": 2000,
+    "unite": "L",
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d552_cnt_calc_tot",
+   {
+    "cle": "descales",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d554_cnt_filter_tot",
+   {
+    "cle": "filters",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d557_milk_cln_cnt",
+   {
+    "cle": "milkCleans",
+    "boisson": null,
+    "source": "apk",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d550_water_calc_qty",
+   {
+    "cle": "waterSinceDescale",
+    "boisson": null,
+    "source": "apk",
+    "famille": "entretien",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d704_tot_bev_espressi",
+   {
+    "cle": "espressi",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d735_iced_bev",
+   {
+    "cle": "icedBev",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d736_mug_bev",
+   {
+    "cle": "mugBev",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d737_mug_iced_bev",
+   {
+    "cle": "mugIcedBev",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d738_cold_brew_bev",
+   {
+    "cle": "coldBrewBev",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d705_tot_id1_espr",
+   {
+    "cle": null,
+    "boisson": 1,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Espresso",
+    "slug": "espresso"
+   }
+  ],
+  [
+   "d706_tot_id2_coffee",
+   {
+    "cle": null,
+    "boisson": 2,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Café",
+    "slug": "regular"
+   }
+  ],
+  [
+   "d707_tot_id3_long",
+   {
+    "cle": null,
+    "boisson": 3,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Café long",
+    "slug": "long_coffee"
+   }
+  ],
+  [
+   "d708_tot_id5_doppio_p",
+   {
+    "cle": null,
+    "boisson": 5,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Doppio+",
+    "slug": "doppio"
+   }
+  ],
+  [
+   "d709_id6_americano",
+   {
+    "cle": null,
+    "boisson": 6,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Americano",
+    "slug": "americano"
+   }
+  ],
+  [
+   "d710_tot_id7_capp",
+   {
+    "cle": null,
+    "boisson": 7,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Cappuccino",
+    "slug": "cappuccino"
+   }
+  ],
+  [
+   "d711_id8_lattmacc",
+   {
+    "cle": null,
+    "boisson": 8,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Latte macchiato",
+    "slug": "latte_macchiato"
+   }
+  ],
+  [
+   "d712_id9_cafflatt",
+   {
+    "cle": null,
+    "boisson": 9,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Caffelatte",
+    "slug": "caffelatte"
+   }
+  ],
+  [
+   "d713_id10_flatwhite",
+   {
+    "cle": null,
+    "boisson": 10,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Flat white",
+    "slug": "flat_white"
+   }
+  ],
+  [
+   "d714_id11_esprmacc",
+   {
+    "cle": null,
+    "boisson": 11,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Espresso macchiato",
+    "slug": "espr_macchiato"
+   }
+  ],
+  [
+   "d715_id12_hotmilk",
+   {
+    "cle": null,
+    "boisson": 12,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Lait chaud",
+    "slug": "hot_milk"
+   }
+  ],
+  [
+   "d716_id13_cappdoppio_p",
+   {
+    "cle": null,
+    "boisson": 13,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Cappuccino doppio+",
+    "slug": "capp_doppio"
+   }
+  ],
+  [
+   "d717_id15_caprev",
+   {
+    "cle": null,
+    "boisson": 15,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Cappuccino inversé",
+    "slug": "capp_reverse"
+   }
+  ],
+  [
+   "d718_id16_hotwater",
+   {
+    "cle": null,
+    "boisson": 16,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Eau chaude",
+    "slug": "hot_water"
+   }
+  ],
+  [
+   "d720_tot_id23_coffee_pot",
+   {
+    "cle": null,
+    "boisson": 23,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Verseuse",
+    "slug": "coffee_pot"
+   }
+  ],
+  [
+   "d730_tot_id27_brew_over_ice",
+   {
+    "cle": null,
+    "boisson": 27,
+    "source": "eletta",
+    "famille": "usage",
+    "diviseur": null,
+    "unite": null,
+    "libelle": "Brew over ice",
+    "slug": "brew_over_ice"
+   }
+  ],
+  [
+   "d551_cnt_coffee_fondi",
+   {
+    "cle": "grounds",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "entretien",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d555_water_filter_qty",
+   {
+    "cle": "waterSinceFilter",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "entretien",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d556_water_hardness",
+   {
+    "cle": "waterHardness",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "entretien",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d825_descale_status",
+   {
+    "cle": "descaleStatus",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "entretien",
+    "diviseur": null,
+    "unite": null,
+    "libelle": null,
+    "slug": null
+   }
+  ],
+  [
+   "d512_percentage_to_deca",
+   {
+    "cle": "percentToDescale",
+    "boisson": null,
+    "source": "eletta",
+    "famille": "entretien",
+    "diviseur": null,
+    "unite": "%",
+    "libelle": null,
+    "slug": null
+   }
+  ]
+ ],
+ "portees": {
+  "app": [
+   "d700_tot_bev_b",
+   "d701_tot_bev_b",
+   "d701_tot_bev_bw",
+   "d702_tot_bev_other",
+   "d703_tot_bev_w",
+   "d719_id22_tea",
+   "d731_tot_mug_hot",
+   "d732_tot_mug_cold",
+   "d733_tot_bev_counters",
+   "d553_water_tot_qty",
+   "d552_cnt_calc_tot",
+   "d554_cnt_filter_tot",
+   "d557_milk_cln_cnt",
+   "d550_water_calc_qty"
+  ],
+  "tous": [
+   "d700_tot_bev_b",
+   "d701_tot_bev_b",
+   "d701_tot_bev_bw",
+   "d702_tot_bev_other",
+   "d703_tot_bev_w",
+   "d719_id22_tea",
+   "d731_tot_mug_hot",
+   "d732_tot_mug_cold",
+   "d733_tot_bev_counters",
+   "d553_water_tot_qty",
+   "d552_cnt_calc_tot",
+   "d554_cnt_filter_tot",
+   "d557_milk_cln_cnt",
+   "d550_water_calc_qty",
+   "d704_tot_bev_espressi",
+   "d735_iced_bev",
+   "d736_mug_bev",
+   "d737_mug_iced_bev",
+   "d738_cold_brew_bev",
+   "d705_tot_id1_espr",
+   "d706_tot_id2_coffee",
+   "d707_tot_id3_long",
+   "d708_tot_id5_doppio_p",
+   "d709_id6_americano",
+   "d710_tot_id7_capp",
+   "d711_id8_lattmacc",
+   "d712_id9_cafflatt",
+   "d713_id10_flatwhite",
+   "d714_id11_esprmacc",
+   "d715_id12_hotmilk",
+   "d716_id13_cappdoppio_p",
+   "d717_id15_caprev",
+   "d718_id16_hotwater",
+   "d720_tot_id23_coffee_pot",
+   "d730_tot_id27_brew_over_ice",
+   "d551_cnt_coffee_fondi",
+   "d555_water_filter_qty",
+   "d556_water_hardness",
+   "d825_descale_status",
+   "d512_percentage_to_deca"
+  ]
+ },
+ "lectures": [
+  [
+   "314",
+   {
+    "value": 314,
+    "breakdown": null
+   }
+  ],
+  [
+   "0",
+   {
+    "value": 0,
+    "breakdown": null
+   }
+  ],
+  [
+   "-3",
+   {
+    "value": -3,
+    "breakdown": null
+   }
+  ],
+  [
+   " 12 ",
+   {
+    "value": 12,
+    "breakdown": null
+   }
+  ],
+  [
+   "9007199254740991",
+   {
+    "value": 9007199254740991,
+    "breakdown": null
+   }
+  ],
+  [
+   "{\"espresso\":12,\"coffee\":3}",
+   {
+    "value": 15,
+    "breakdown": {
+     "espresso": 12,
+     "coffee": 3
+    }
+   }
+  ],
+  [
+   "{\"a\":\"4\",\"b\":\"x\"}",
+   {
+    "value": 4,
+    "breakdown": {
+     "a": "4",
+     "b": "x"
+    }
+   }
+  ],
+  [
+   "{\"a\":true,\"b\":2}",
+   {
+    "value": 2,
+    "breakdown": {
+     "a": true,
+     "b": 2
+    }
+   }
+  ],
+  [
+   "{\"a\":1.5}",
+   null
+  ],
+  [
+   "{\"a\":-1,\"b\":1}",
+   {
+    "value": 0,
+    "breakdown": {
+     "a": -1,
+     "b": 1
+    }
+   }
+  ],
+  [
+   "{\"a\":2.0}",
+   {
+    "value": 2,
+    "breakdown": {
+     "a": 2
+    }
+   }
+  ],
+  [
+   "{}",
+   null
+  ],
+  [
+   "{\"a\":\"x\"}",
+   null
+  ],
+  [
+   "[1,2]",
+   null
+  ],
+  [
+   "{abc}",
+   null
+  ],
+  [
+   "3.5",
+   null
+  ],
+  [
+   "+3",
+   null
+  ],
+  [
+   "0x10",
+   null
+  ],
+  [
+   "1e3",
+   null
+  ],
+  [
+   "abc",
+   null
+  ],
+  [
+   "true",
+   null
+  ],
+  [
+   "null",
+   null
+  ],
+  [
+   "0BKiDwu4AAAjkS7A",
+   null
+  ]
+ ],
+ "conversions": [
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   1,
+   0,
+   1
+  ],
+  [
+   99,
+   0,
+   99
+  ],
+  [
+   100,
+   0.1,
+   100
+  ],
+  [
+   101,
+   0.1,
+   101
+  ],
+  [
+   2000,
+   1,
+   2000
+  ],
+  [
+   2469000,
+   1234.5,
+   2469000
+  ],
+  [
+   4294967295,
+   2147483.6,
+   4294967295
+  ]
+ ],
+ "connus": [
+  [
+   105,
+   "descales",
+   null
+  ],
+  [
+   106,
+   "waterLitres",
+   2000
+  ],
+  [
+   108,
+   "filters",
+   null
+  ],
+  [
+   115,
+   "milkCleans",
+   null
+  ],
+  [
+   3000,
+   "beverageBlack",
+   null
+  ],
+  [
+   3001,
+   "beverageHotMilk",
+   null
+  ],
+  [
+   3003,
+   "beverageHotMilkExtra",
+   null
+  ],
+  [
+   3017,
+   "beverageColdMilk",
+   null
+  ],
+  [
+   3021,
+   "choco",
+   null
+  ],
+  [
+   3025,
+   "tea",
+   null
+  ]
+ ],
+ "mots": [
+  [
+   502,
+   "flowMs",
+   "ms"
+  ],
+  [
+   504,
+   "beanIndex",
+   null
+  ],
+  [
+   505,
+   "espressosSinceWrite",
+   null
+  ]
+ ],
+ "sommes": {
+  "demande": "0d05a3f07b54",
+  "trames": [
+   {
+    "valeur": "0Amj8KvNEjRvhw==",
+    "attendu": null
+   },
+   {
+    "valeur": "0Auj8AD/q80SNDpY",
+    "attendu": {
+     "size": 1,
+     "profiles": {
+      "1": 255
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 0b a3 f0 00 ff ab cd 12 34 3a 58"
+    }
+   },
+   {
+    "valeur": "0BOj8AD/Af4C/QP8BPurzRI0PNM=",
+    "attendu": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    }
+   },
+   {
+    "valeur": "0B2j8AD/Af4C/QP8BPsF+gb5B/gI9wn2q80SNDcQ",
+    "attendu": {
+     "size": 10,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275,
+      "6": 1530,
+      "7": 1785,
+      "8": 2040,
+      "9": 2295,
+      "10": 2550
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 1d a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb 05 fa 06 f9 07 f8 08 f7 09 f6 ab cd 12 34 37 10"
+    }
+   },
+   {
+    "valeur": "0B+j8AD/Af4C/QP8BPsF+gb5B/gI9wn2CvWrzRI0uTY=",
+    "attendu": null
+   },
+   {
+    "valeur": "0BCj8AD/Af4C/avNEjQJm5M=",
+    "attendu": {
+     "size": 3,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 10 a3 f0 00 ff 01 fe 02 fd ab cd 12 34 09 9b 93"
+    }
+   },
+   {
+    "valeur": "0BOj8AD/Af4C/QP8BPurzRI0PNMBAgME",
+    "attendu": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    }
+   },
+   {
+    "valeur": "0BOj8AD/AP4C/QP8BPurzRI0PNM=",
+    "attendu": null
+   },
+   {
+    "valeur": "0BOj8AD/Af4C/QP8BPurzRI0PA==",
+    "attendu": null
+   },
+   {
+    "valeur": "0BOi8AD/Af4C/QP8BPurzRI0lPc=",
+    "attendu": null
+   },
+   {
+    "valeur": "0AWj8AAA",
+    "attendu": null
+   },
+   {
+    "valeur": "",
+    "attendu": null
+   }
+  ],
+  "paires": [
+   {
+    "avant": null,
+    "apres": null,
+    "changes": [],
+    "perimees": null
+   },
+   {
+    "avant": null,
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [],
+    "perimees": {
+     "names": null,
+     "customRecipes": null,
+     "profiles": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+     }
+    }
+   },
+   {
+    "avant": null,
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [],
+    "perimees": {
+     "names": null,
+     "customRecipes": null,
+     "profiles": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+     }
+    }
+   },
+   {
+    "avant": null,
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [],
+    "perimees": {
+     "names": null,
+     "customRecipes": null,
+     "profiles": {
+      "1": null
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": null,
+    "changes": [],
+    "perimees": null
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [],
+    "perimees": {
+     "names": false,
+     "customRecipes": false,
+     "profiles": {
+      "1": false,
+      "2": false,
+      "3": false,
+      "4": false,
+      "5": false
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "noms",
+     "profil 2"
+    ],
+    "perimees": {
+     "names": true,
+     "customRecipes": false,
+     "profiles": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "recettes perso",
+     "profil 1"
+    ],
+    "perimees": {
+     "names": false,
+     "customRecipes": true,
+     "profiles": {
+      "1": true
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": null,
+    "changes": [],
+    "perimees": null
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "noms",
+     "profil 2"
+    ],
+    "perimees": {
+     "names": true,
+     "customRecipes": false,
+     "profiles": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [],
+    "perimees": {
+     "names": false,
+     "customRecipes": false,
+     "profiles": {
+      "1": false,
+      "2": false,
+      "3": false,
+      "4": false,
+      "5": false
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "noms",
+     "recettes perso",
+     "profil 1"
+    ],
+    "perimees": {
+     "names": true,
+     "customRecipes": true,
+     "profiles": {
+      "1": true
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": null,
+    "changes": [],
+    "perimees": null
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "recettes perso",
+     "profil 1",
+     "profil 2",
+     "profil 3",
+     "profil 4",
+     "profil 5"
+    ],
+    "perimees": {
+     "names": false,
+     "customRecipes": true,
+     "profiles": {
+      "1": true,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "noms",
+     "recettes perso",
+     "profil 1",
+     "profil 2",
+     "profil 3",
+     "profil 4",
+     "profil 5"
+    ],
+    "perimees": {
+     "names": true,
+     "customRecipes": true,
+     "profiles": {
+      "1": true,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+     }
+    }
+   },
+   {
+    "avant": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [],
+    "perimees": {
+     "names": false,
+     "customRecipes": false,
+     "profiles": {
+      "1": false
+     }
+    }
+   },
+   {
+    "avant": {
+     "names": 4660
+    },
+    "apres": null,
+    "changes": [],
+    "perimees": null
+   },
+   {
+    "avant": {
+     "names": 4660
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 510,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "recettes perso",
+     "profil 1",
+     "profil 2",
+     "profil 3",
+     "profil 4",
+     "profil 5"
+    ],
+    "perimees": {
+     "names": false,
+     "customRecipes": null,
+     "profiles": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+     }
+    }
+   },
+   {
+    "avant": {
+     "names": 4660
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 255,
+      "2": 7,
+      "3": 765,
+      "4": 1020,
+      "5": 1275
+     },
+     "customRecipes": 43981,
+     "names": 1,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "noms",
+     "recettes perso",
+     "profil 1",
+     "profil 2",
+     "profil 3",
+     "profil 4",
+     "profil 5"
+    ],
+    "perimees": {
+     "names": true,
+     "customRecipes": null,
+     "profiles": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+     }
+    }
+   },
+   {
+    "avant": {
+     "names": 4660
+    },
+    "apres": {
+     "size": 5,
+     "profiles": {
+      "1": 1
+     },
+     "customRecipes": 0,
+     "names": 4660,
+     "hex": "d0 13 a3 f0 00 ff 01 fe 02 fd 03 fc 04 fb ab cd 12 34 3c d3"
+    },
+    "changes": [
+     "recettes perso",
+     "profil 1"
+    ],
+    "perimees": {
+     "names": false,
+     "customRecipes": null,
+     "profiles": {
+      "1": null
+     }
+    }
+   }
+  ]
+ }
+}

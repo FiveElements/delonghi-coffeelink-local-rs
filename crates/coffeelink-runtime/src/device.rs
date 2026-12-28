@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
 use coffeelink_core::taches::{AServir, Attente};
-use coffeelink_core::{ecam, monitor, parametres, recettes};
+use coffeelink_core::{ecam, monitor, parametres, recettes, sommes};
 use http_body_util::{BodyExt as _, Full, Limited};
 use hyper::body::{Body as _, Bytes, Incoming};
 use hyper::header::{CONNECTION, CONTENT_TYPE, HeaderValue};
@@ -26,7 +26,7 @@ use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
 use crate::depot::Contenu;
-use crate::etat::{EtatMachine, MonitorDate};
+use crate::etat::{EtatMachine, MonitorDate, ReponseBrute};
 use crate::machine::Machine;
 use crate::{Runtime, Sens, millis, secondes};
 
@@ -148,6 +148,10 @@ async fn repondre(connexion: &Connexion, requete: Request<Incoming>) -> Reponse 
 
     if chemin.starts_with("/ota_status.json") || chemin.starts_with("/local_lan/lan_ota") {
         let resume: String = format!("{} {chemin}", tete.method).chars().take(200).collect();
+        if let Some(machine) = connexion.machine() {
+            let url = chemin.chars().take(200).collect();
+            crate::systeme::noter_ota(&machine, tete.method.as_str(), url, connexion.pair.ip());
+        }
         connexion.noter("OTA", resume);
         return json_brut(StatusCode::NOT_FOUND, r#"{"ota":"none"}"#);
     }
@@ -405,9 +409,13 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
         return;
     }
     if nom == "data_response" {
-        e.derniere_reponse = ecam::brut(valeur).map(|hex| (millis(), hex));
+        let octets = ecam::octets_bruts(valeur);
+        e.derniere_reponse = octets.map(|octets| ReponseBrute { at: millis(), hex: ecam::hexa(&octets) });
     }
-    if crate::grains::recevoir(machine, e, nom, valeur) || crate::reglages::recevoir(machine, e, nom, valeur) {
+    if crate::grains::recevoir(machine, e, nom, valeur)
+        || crate::reglages::recevoir(machine, e, nom, valeur)
+        || crate::statistiques::recevoir(machine, e, nom, valeur)
+    {
         return;
     }
     if nom != "data_response" {
@@ -418,7 +426,7 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
                 e.noter(Sens::Entrant, "propriété", format!("{nom} lue"));
                 machine.deposer(Contenu::Propriete { nom: nom.into(), lue });
             }
-            Ok(None) => e.noter(Sens::Entrant, "propriété", format!("{nom} (non décodée par ce prototype)")),
+            Ok(None) => crate::statistiques::recevoir_inconnue(machine, e, nom, valeur),
             Err(erreur) => e.noter(Sens::Entrant, "propriété", format!("{nom} refusée ({erreur})")),
         }
         return;
@@ -427,18 +435,16 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
     if let Some(commande) = commande {
         e.file.reponse_recue(commande, millis());
     }
+    if commande == Some(sommes::COMMANDE) {
+        crate::statistiques::recevoir_sommes(machine, e, valeur);
+        return;
+    }
     if commande != Some(parametres::COMMANDE) {
         let commande = commande.map_or_else(|| "illisible".into(), |c| format!("à 0x{c:02x}, non décodée"));
         e.noter(Sens::Entrant, "réponse", commande);
         return;
     }
-    match parametres::decoder(valeur) {
-        Ok(releve) => {
-            e.noter(Sens::Entrant, "compteurs", format!("{} valeur(s) lue(s)", releve.len()));
-            machine.deposer(Contenu::Statistiques(releve));
-        }
-        Err(erreur) => e.noter(Sens::Entrant, "compteurs", format!("refusés ({erreur})")),
-    }
+    crate::statistiques::recevoir_releve(machine, e, valeur);
 }
 
 /// Aléa alphanumérique sans biais : le protocole transporte ces valeurs en texte.

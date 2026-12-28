@@ -23,7 +23,7 @@ use crate::{Runtime, Sens, millis};
 const PERIODE: Duration = Duration::from_millis(2500);
 const REPONSE_MAX: usize = 64 * 1024;
 
-type Erreur = Box<dyn std::error::Error + Send + Sync>;
+pub(crate) type Erreur = Box<dyn std::error::Error + Send + Sync>;
 
 /// S'annonce tant que l'écoute est active. Une seule boucle tourne à la fois par machine ; elle
 /// s'arrête d'elle-même quand la machine est retirée, qui n'a alors plus ni écoute ni demande.
@@ -87,7 +87,14 @@ async fn annoncer(rt: &Runtime, machine: &Machine) {
         "ip": rt.0.config.serveur_ip, "port": port, "uri": "/local_lan", "notify": 1,
     }});
     let resultat = requete(machine, Method::POST, "/local_reg.json", Some(corps.to_string()), 8).await;
-    machine.etat().annonce_acceptee = matches!(resultat, Ok((statut, _)) if statut < 300);
+    let acceptee = matches!(resultat, Ok((statut, _)) if statut < 300);
+    {
+        let mut e = machine.etat();
+        e.annonce_acceptee = acceptee;
+        if acceptee {
+            e.derniere_annonce = Some(millis());
+        }
+    }
     let resume = match resultat {
         // La machine répond 202 ; l'absence d'erreur ne se journalise pas toutes les 2,5 s.
         Ok((statut, _)) if statut < 300 => return,
@@ -140,7 +147,7 @@ async fn resoudre(hote: &str, port: u16) -> Result<SocketAddr, Erreur> {
 }
 
 /// Une requête HTTP directe : ni proxy système, ni redirection, en-têtes dans la casse habituelle.
-async fn requete(
+pub(crate) async fn requete(
     machine: &Machine,
     methode: Method,
     chemin: &str,

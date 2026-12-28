@@ -18,6 +18,8 @@ mod grains;
 mod machine;
 mod parc;
 mod reglages;
+mod statistiques;
+mod systeme;
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::Sender;
@@ -28,7 +30,6 @@ pub use boissons::Envoi;
 pub use coffeelink_core::ecam;
 pub use coffeelink_core::ecam::Generation;
 pub use coffeelink_core::grains as protocole_grains;
-use coffeelink_core::parametres;
 pub use coffeelink_core::photo;
 pub use coffeelink_core::taches::Enfilee;
 pub use coffeelink_core::taches::{Attente, DELAI_REPONSE, Genre, Pas, Rang, Tache};
@@ -36,11 +37,13 @@ use tokio::sync::watch;
 
 pub use depot::{Contenu, Donnee};
 use etat::{EtatMachine, EtatPort};
-pub use etat::{JOURNAL_MAX, Ligne, MonitorDate, Sens, Vue, VueMachine};
+pub use etat::{JOURNAL_MAX, Ligne, MonitorDate, ReponseBrute, RequeteOta, Sens, Vue, VueMachine};
 pub use grains::Balayage;
 pub use machine::ConfigMachine;
 use machine::Machine;
 pub use parc::{Faible, Sonde};
+pub use statistiques::Releve;
+pub use systeme::{Fiche, Journaux, PointLocal, Presence};
 
 /// Durée d'une écoute : au-delà, on cesse de s'annoncer et la machine redevient disponible.
 pub const DUREE_ECOUTE: Duration = Duration::from_secs(5 * 60);
@@ -159,25 +162,6 @@ impl Runtime {
             tokio::spawn(annonce::boucle(self.clone(), machine));
         }
         Ok(accepte)
-    }
-
-    /// Demande des compteurs, par plages (premier identifiant, quantité). Sans effet sur la machine.
-    ///
-    /// La machine énumère : un identifiant absent rend les suivants qui existent, dix au plus par
-    /// réponse.
-    ///
-    /// # Errors
-    ///
-    /// Comme [`Runtime::ecouter`], ou si la file est pleine.
-    pub fn lire_statistiques(&self, id: Option<&str>, plages: &[(u16, u8)]) -> Result<Enfilee, Refus> {
-        let pas = plages.iter().map(|&(premier, quantite)| {
-            let trame = dater(&parametres::demande(premier, quantite));
-            let attente = Attente::Reponse { trame, commande: parametres::COMMANDE };
-            Pas::new(format!("Compteurs {premier} (+{quantite})"), attente, DELAI_REPONSE)
-        });
-        let tache = Tache::new("Lecture des compteurs", Rang::LectureBasse, Genre::Lecture, pas.collect())
-            .avec_cle(format!("stats:{plages:?}"));
-        self.demander(id, tache)
     }
 
     /// Met une tâche en file et écoute la machine le temps de la mener. Seul chemin vers une machine.

@@ -5,6 +5,7 @@
 
 use coffeelink_core::grains::{Profil, Synchro};
 use coffeelink_core::recettes::Lue;
+use coffeelink_core::sommes::Sommes;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Donnee {
@@ -18,6 +19,7 @@ pub struct Donnee {
 pub enum Contenu {
     /// Couples (identifiant, valeur) d'une même réponse : ils se rangent ensemble ou pas du tout.
     Statistiques(Vec<(u16, u32)>),
+    Sommes(Sommes),
     Dsn(String),
     /// Un profil de grains, et la propriété qui l'a porté.
     Grain {

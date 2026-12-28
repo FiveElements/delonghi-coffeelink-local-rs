@@ -3,6 +3,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     boissons, commande, ecoute, etat, grains, jetons, liaison, machines, profils, recettes, reglages, statistiques,
+    systeme,
 };
 
 pub fn routes(route: &mut Router) {
@@ -28,6 +29,7 @@ pub fn routes(route: &mut Router) {
     route.get("/recipes", recettes::index);
     route.post("/recipes", recettes::store);
     route.delete("/recipes", recettes::destroy);
+    systeme(route);
     route.get("/mcp-tokens", jetons::index);
     route.post("/mcp-tokens", jetons::store);
     route.delete("/mcp-tokens/{id}", jetons::destroy);
@@ -50,6 +52,17 @@ fn parc(route: &mut Router) {
     route.delete("/lankey", liaison::oublier_cle);
     route.get("/cloudsession", liaison::session);
     route.delete("/cloudsession", liaison::oublier_session);
+}
+
+fn systeme(route: &mut Router) {
+    route.get("/system", systeme::show);
+    route.get("/ota", systeme::ota);
+    route.get("/checksums", systeme::sommes);
+    route.post("/checksums", systeme::lire_sommes);
+    route.post("/presence", systeme::presence);
+    route.post("/read", systeme::lire);
+    route.get("/journal", systeme::journal);
+    route.delete("/journal", systeme::vider_journal);
 }
 
 fn grains(route: &mut Router) {

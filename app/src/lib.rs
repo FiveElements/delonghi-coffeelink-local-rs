@@ -1,6 +1,7 @@
 mod app;
 mod boissons;
 pub mod cloud;
+mod compteurs;
 pub mod config;
 mod enregistrement;
 mod grains;

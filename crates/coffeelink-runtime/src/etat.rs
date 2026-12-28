@@ -28,6 +28,9 @@ pub enum Sens {
 pub struct Ligne {
     /// Unique entre tous les journaux.
     pub id: u64,
+    /// Date sa dernière répétition, dans la même suite que `id`.
+    #[serde(skip)]
+    pub n: u64,
     pub at: u64,
     pub sens: Sens,
     pub sujet: &'static str,
@@ -81,29 +84,69 @@ pub struct VueMachine {
 }
 
 #[derive(Default)]
-pub(crate) struct Journal(VecDeque<Ligne>);
+pub(crate) struct Journal {
+    lignes: VecDeque<Ligne>,
+    /// Le plus grand `n` qu'il ne contient plus.
+    pub evince: u64,
+}
+
+static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+fn suivant() -> u64 {
+    SEQUENCE.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+/// Le dernier numéro attribué, tous journaux confondus.
+pub(crate) fn derniere_ligne() -> u64 {
+    SEQUENCE.load(Ordering::Relaxed)
+}
 
 impl Journal {
     /// Ajoute une ligne, ou compte une répétition si la dernière dit la même chose.
     pub fn noter(&mut self, sens: Sens, sujet: &'static str, resume: impl Into<String>) {
-        static PROCHAIN_ID: AtomicU64 = AtomicU64::new(1);
         let resume = resume.into();
         tracing::info!(?sens, sujet, "{resume}");
-        if let Some(tete) = self.0.front_mut()
+        if let Some(tete) = self.lignes.front_mut()
             && (tete.sens, tete.sujet, &tete.resume) == (sens, sujet, &resume)
         {
             tete.repetitions += 1;
             tete.at = millis();
+            tete.n = suivant();
             return;
         }
-        let id = PROCHAIN_ID.fetch_add(1, Ordering::Relaxed);
-        self.0.push_front(Ligne { id, at: millis(), sens, sujet, resume, repetitions: 1 });
-        self.0.truncate(JOURNAL_MAX);
+        let id = suivant();
+        self.lignes.push_front(Ligne { id, n: id, at: millis(), sens, sujet, resume, repetitions: 1 });
+        if self.lignes.len() > JOURNAL_MAX
+            && let Some(ancienne) = self.lignes.pop_back()
+        {
+            self.evince = self.evince.max(ancienne.n);
+        }
     }
 
     pub fn lignes(&self) -> Vec<Ligne> {
-        self.0.iter().cloned().collect()
+        self.lignes.iter().cloned().collect()
     }
+
+    /// Rend le nombre de lignes effacées.
+    pub fn vider(&mut self) -> usize {
+        std::mem::take(&mut self.lignes).len()
+    }
+}
+
+/// La dernière réponse de la machine, telle qu'elle est arrivée.
+#[derive(Debug, Clone, Serialize)]
+pub struct ReponseBrute {
+    pub at: u64,
+    pub hex: String,
+}
+
+/// La machine a réclamé un micrologiciel. Aucun ne lui est jamais servi.
+#[derive(Debug, Clone, Serialize)]
+pub struct RequeteOta {
+    pub at: u64,
+    pub method: String,
+    pub url: String,
+    pub from: String,
 }
 
 #[derive(Default)]
@@ -135,9 +178,14 @@ pub(crate) struct EtatMachine {
     pub file: File,
     pub enregistrements: u64,
     pub monitor: Option<MonitorDate>,
-    /// La dernière réponse à une commande, telle quelle : sa date et ses octets.
-    pub derniere_reponse: Option<(u64, String)>,
     pub journal: Journal,
+    /// La dernière annonce acceptée, en millisecondes Unix.
+    pub derniere_annonce: Option<u64>,
+    pub derniere_reponse: Option<ReponseBrute>,
+    /// La dernière présence demandée, en millisecondes Unix.
+    pub presence_demandee: Option<u64>,
+    /// De la plus récente à la plus ancienne.
+    pub ota: VecDeque<RequeteOta>,
 }
 
 impl EtatMachine {

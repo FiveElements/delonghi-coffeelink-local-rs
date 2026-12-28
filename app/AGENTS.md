@@ -32,6 +32,9 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `resources/js/pages/` — pages Inertia ; `resources/js/etat.ts` — état reçu par SSE ;
   `resources/js/compteurs.ts` — compteurs relus dans la base ; `resources/js/boissons.ts` et
   `resources/js/boissons/` — boissons, recettes et suivi d'une préparation.
+- `src/compteurs.rs`, `resources/js/statistiques/` — compteurs numérotés, nommés et mesures des grains ;
+  `src/http/handlers/systeme.rs`, `resources/js/systeme/` — fiche technique, sommes de contrôle, journal.
+  `src/fiche-appareil.json` est un relevé figé, sans donnée propre à un appareil.
 - `resources/theme/coffeelink.ts` — thème, seul endroit où se règle une couleur ou une taille ; `npm run theme` le
   régénère dans `genere/`. Règles d'écran : `../DESIGN.md`.
 - `src/jetons.rs`, `src/http/handlers/mcp.rs` — accès MCP ; les outils (`mcp/outils.rs`) appellent les

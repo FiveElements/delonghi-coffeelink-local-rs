@@ -289,6 +289,37 @@ ecrire("parametres.json", {
   });
 }
 
+// Les compteurs nommés, et les sommes de contrôle.
+{
+  const C = await importer("compteurs.ts"), P = await importer("profiles.ts"), B = await importer("beverages.ts");
+  const hex = (o) => Buffer.from(o).toString("hex");
+  // Ces fonctions ne vivent que dans le serveur, qui ne s'importe pas : on évalue ses propres lignes.
+  const serveur = readFileSync(join(source, "server.ts"), "utf8");
+  const fonction = (nom) => new Function("return " + stripTypeScriptTypes(serveur.match(new RegExp("^function " + nom + "\\([\\s\\S]*?^\\}", "m"))[0]))();
+  const table = (nom) => new Function("return " + serveur.match(new RegExp("^const " + nom + "\\b[^=]*= (\\{[\\s\\S]*?^\\});", "m"))[1])();
+  const trame = new Function("seal", "return " + serveur.match(/^const frameChecksums = (.*);$/m)[1])((o) => sceller([...o]))();
+
+  const valeurs = ["314", "0", "-3", " 12 ", "9007199254740991", '{"espresso":12,"coffee":3}', '{"a":"4","b":"x"}', '{"a":true,"b":2}', '{"a":1.5}', '{"a":-1,"b":1}', '{"a":2.0}', "{}", '{"a":"x"}', "[1,2]", "{abc}", "3.5", "+3", "0x10", "1e3", "abc", "true", "null", "0BKiDwu4AAAjkS7A"];
+  const decoder = (t) => { try { return P.decodeChecksums(Buffer.from(t).toString("base64")); } catch { return null; } };
+  const somme = (n, ...reste) => { const t = [0xd0, 0, 0xa3, 0xf0, ...Array.from({ length: n }, (_, i) => [i, 255 - i]).flat(), 0xab, 0xcd, 0x12, 0x34, ...reste, 0, 0]; t[1] = t.length - 1; return sceller(t); };
+  const abimee = somme(5); abimee[6] ^= 1;
+  const autre = [...somme(5)]; autre[2] = 0xa2;
+  const trames = [...[0, 1, 5, 10, 11].map((n) => somme(n)), somme(3, 9), [...somme(5), 1, 2, 3, 4], abimee, somme(5).slice(0, -1), sceller(autre), [0xd0, 5, 0xa3, 0xf0, 0, 0], []];
+  const a = decoder(somme(5)), b = { ...decoder(somme(5)), names: 1, profiles: { ...a.profiles, 2: 7 } }, c = { ...a, customRecipes: 0, profiles: { 1: 1 } };
+  const releves = [null, a, b, c, { names: a.names }];
+  const paires = releves.flatMap((x) => releves.map((y) => [x, y])).filter(([, y]) => !y || y.profiles);
+  const diff = fonction("diffChecksums"), stale = fonction("staleFromChecksums");
+  ecrire("compteurs.json", {
+    compteurs: Object.entries(C.COMPTEURS).map(([nom, i]) => [nom, { cle: i.key ?? null, boisson: i.beverageId ?? null, source: i.source, famille: i.famille, diviseur: i.divisor ?? null, unite: i.unit ?? null, libelle: i.beverageId ? B.beverageMeta(i.beverageId).label : null, slug: i.beverageId ? B.beverageMeta(i.beverageId).slug : null }]),
+    portees: C.PORTEES,
+    lectures: valeurs.map((v) => [v, C.lireCompteur(v)]),
+    conversions: [0, 1, 99, 100, 101, 2000, 2469000, 4294967295].map((v) => [v, C.valeurAffichee("d553_water_tot_qty", v), C.valeurAffichee("d552_cnt_calc_tot", v)]),
+    connus: Object.entries(table("STAT_MEANINGS")).map(([id, s]) => [Number(id), s.key, s.divisor ?? null]),
+    mots: Object.entries(table("SYNC_MEANINGS")).map(([id, s]) => [Number(id), s.key, s.unit ?? null]),
+    sommes: { demande: hex(trame), trames: trames.map((t) => ({ valeur: Buffer.from(t).toString("base64"), attendu: decoder(t) })), paires: paires.map(([avant, apres]) => ({ avant, apres, changes: diff(avant, apres), perimees: stale({ checksums: apres, checksumsAtImport: avant }) })) },
+  });
+}
+
 // Les écritures dans les profils et les réglages. Les routes de `server.ts` décident de ce qui part :
 // on exécute leur texte, tel quel, face à une fausse machine qui ne retient que la trame.
 {

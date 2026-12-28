@@ -43,12 +43,12 @@ export function compteursConnus({ stats, readAt }: Statistiques): Compteur[] {
 }
 
 /** Les compteurs enregistrés d'une machine, relus chaque fois que `version` change. */
-export function useStatistiques(machine: string, version: number) {
-    const [statistiques, setStatistiques] = useState<Statistiques | null>(null);
+export function useStatistiques<T extends Statistiques = Statistiques>(machine: string, version: number) {
+    const [statistiques, setStatistiques] = useState<T | null>(null);
     const [erreur, setErreur] = useState<string | null>(null);
     useEffect(() => {
         const abandon = new AbortController();
-        appeler<Statistiques>('stats', machine, { signal: abandon.signal }).then(
+        appeler<T>('stats', machine, { signal: abandon.signal }).then(
             (s) => {
                 if (abandon.signal.aborted) return;
                 setStatistiques(s);

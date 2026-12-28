@@ -9,6 +9,7 @@
 //! ⚠️ La base contient les clés LAN et les numéros de série : la traiter comme un fichier de mots de
 //! passe, et ne jamais journaliser une valeur de `meta`.
 
+mod diagnostic;
 mod jetons;
 mod machine;
 mod schema;
@@ -23,6 +24,7 @@ use diesel::upsert::excluded;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+pub use diagnostic::Diagnostic;
 pub use jetons::Jeton;
 pub use machine::{CleLan, Comptes, DonneesMachine, Image, Meta, Profil, Propriete, Recette, Statistique};
 use schema::{machines, settings};

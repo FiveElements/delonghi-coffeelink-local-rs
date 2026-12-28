@@ -22,6 +22,7 @@ pub mod profils;
 pub mod recettes;
 pub mod reglages;
 pub mod statistiques;
+pub mod systeme;
 
 /// La machine visée ; celle par défaut si le paramètre manque.
 #[laravel::query]
