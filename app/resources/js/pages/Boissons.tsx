@@ -34,7 +34,9 @@ import { Carte } from '../boissons/Carte';
 import { Editeur } from '../boissons/Editeur';
 import { Suivi } from '../boissons/Suivi';
 import { Cadre } from '../Cadre';
-import { appeler, nomMachine, useEtat, useMaintenant, type Vue, type VueMachine } from '../etat';
+import { ChoixMachine } from '../ChoixMachine';
+import { appeler, useEtat, useMaintenant, type Vue, type VueMachine } from '../etat';
+import { useMachineChoisie } from '../machine';
 
 /** Le suivi et son arrêt restent sous les yeux quand on parcourt les boissons. */
 const EN_VUE: CSSProperties = {
@@ -446,8 +448,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
 
 export default function Boissons({ vue: initiale }: { vue: Vue }) {
     const { vue, branche } = useEtat(initiale);
-    const [choisie, setChoisie] = useState(initiale.machines[0]?.id);
-    const machine = vue.machines.find((m) => m.id === choisie);
+    const { machine, choisir } = useMachineChoisie(vue.machines);
 
     return (
         <Cadre titre="Boissons" branche={branche}>
@@ -458,14 +459,7 @@ export default function Boissons({ vue: initiale }: { vue: Vue }) {
                     description="Ce serveur refuse les préparations tant que COFFEELINK_COMMANDES vaut false."
                 />
             )}
-            {vue.machines.length > 1 && (
-                <Selector
-                    label="Machine"
-                    options={vue.machines.map((m) => ({ value: m.id, label: nomMachine(m) }))}
-                    value={choisie}
-                    onChange={(id) => id && setChoisie(id)}
-                />
-            )}
+            <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
             {machine ? (
                 <Machine key={machine.id} machine={machine} commandes={vue.commandes} />
             ) : (

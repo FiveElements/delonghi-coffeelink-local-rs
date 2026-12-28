@@ -8,7 +8,6 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Selector } from '@astryxdesign/core/Selector';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
@@ -17,7 +16,9 @@ import { Bean, BookmarkPlus, Plus, RefreshCw, SlidersHorizontal } from 'lucide-r
 import { useState } from 'react';
 
 import { Cadre } from '../Cadre';
-import { appeler, nomMachine, useEtat, type Vue, type VueMachine } from '../etat';
+import { ChoixMachine } from '../ChoixMachine';
+import { appeler, useEtat, type Vue, type VueMachine } from '../etat';
+import { useMachineChoisie } from '../machine';
 import { Affiche } from '../grains/Affiche';
 import { Affinage } from '../grains/Affinage';
 import { Creation } from '../grains/Creation';
@@ -426,22 +427,14 @@ function Profil({ machine, grain, actif, mesure, blocage, onActiver, onAffiner, 
 
 export default function PageGrains({ vue: initiale }: { vue: Vue }) {
     const { vue, branche } = useEtat(initiale);
-    const [choisie, setChoisie] = useState(vue.machines[0]?.id);
-    const machine = vue.machines.find((m) => m.id === choisie);
+    const { machine, choisir } = useMachineChoisie(vue.machines);
     return (
         <Cadre
             titre="Grains"
             branche={branche}
             description="Mouture, température et arôme de chaque café. Tout se calcule ici, sans le cloud De'Longhi."
         >
-            {vue.machines.length > 1 && (
-                <Selector
-                    label="Machine"
-                    options={vue.machines.map((m) => ({ value: m.id, label: nomMachine(m) }))}
-                    value={choisie}
-                    onChange={(id: string | null) => id && setChoisie(id)}
-                />
-            )}
+            <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
             {machine && <Grains key={machine.id} machine={machine} commandes={vue.commandes} />}
         </Cadre>
     );
