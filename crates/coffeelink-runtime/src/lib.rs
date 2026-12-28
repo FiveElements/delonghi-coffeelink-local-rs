@@ -16,12 +16,13 @@ mod device;
 mod etat;
 mod grains;
 mod machine;
+mod parc;
 mod statistiques;
 mod systeme;
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub use boissons::Envoi;
@@ -35,12 +36,13 @@ use tokio::sync::watch;
 
 pub use depot::{Contenu, Donnee};
 use etat::{EtatMachine, EtatPort};
-pub use etat::{Ligne, MonitorDate, ReponseBrute, RequeteOta, Sens, Vue, VueMachine};
+pub use etat::{JOURNAL_MAX, Ligne, MonitorDate, ReponseBrute, RequeteOta, Sens, Vue, VueMachine};
 pub use grains::Balayage;
 pub use machine::ConfigMachine;
 use machine::Machine;
+pub use parc::{Faible, Sonde};
 pub use statistiques::Releve;
-pub use systeme::{Fiche, Journaux, Presence, Sonde};
+pub use systeme::{Fiche, Journaux, PointLocal, Presence};
 
 /// Durée d'une écoute : au-delà, on cesse de s'annoncer et la machine redevient disponible.
 pub const DUREE_ECOUTE: Duration = Duration::from_secs(5 * 60);
@@ -77,7 +79,9 @@ pub struct Runtime(Arc<Interne>);
 
 struct Interne {
     config: Config,
-    machines: Vec<Arc<Machine>>,
+    /// Change à chaud, par [`Runtime::synchroniser`] seulement.
+    machines: RwLock<Vec<Arc<Machine>>>,
+    depot: Sender<Donnee>,
     port: Mutex<EtatPort>,
     /// Prévient les abonnés qu'une nouvelle [`Vue`] est disponible.
     version: watch::Sender<u64>,
@@ -91,7 +95,10 @@ impl Runtime {
         let version = watch::Sender::new(0);
         Self(Arc::new(Interne {
             config,
-            machines: machines.into_iter().map(|c| Arc::new(Machine::new(c, version.clone(), depot.clone()))).collect(),
+            machines: RwLock::new(
+                machines.into_iter().map(|c| Arc::new(Machine::new(c, version.clone(), depot.clone()))).collect(),
+            ),
+            depot: depot.clone(),
             port: Mutex::default(),
             version,
             ecoute: tokio::sync::Mutex::new(None),
@@ -138,16 +145,20 @@ impl Runtime {
         travail: impl FnOnce(&mut EtatMachine) -> Result<T, Refus>,
     ) -> Result<T, Refus> {
         let machine = self.machine(id)?;
-        if let Some(probleme) = self.probleme(machine) {
+        if let Some(probleme) = self.probleme(&machine) {
             return Err(Refus::Impossible(probleme));
         }
         let (accepte, lancer) = machine.modifier(|e| {
+            // Vérifié sous le verrou : ce qui entrerait dans une file abandonnée ne partirait jamais.
+            if machine.est_retiree() {
+                return Err(Refus::Impossible("la machine vient d'être modifiée : recommencer".into()));
+            }
             let accepte = travail(e)?;
             e.ecoute_jusqua = Some(Instant::now() + DUREE_ECOUTE);
             Ok((accepte, !std::mem::replace(&mut e.annonce_en_cours, true)))
         })?;
         if lancer {
-            tokio::spawn(annonce::boucle(self.clone(), Arc::clone(machine)));
+            tokio::spawn(annonce::boucle(self.clone(), machine));
         }
         Ok(accepte)
     }
@@ -191,10 +202,10 @@ impl Runtime {
     ///
     /// Ne retient pas le runtime : celui qui enregistre s'arrête quand il disparaît.
     pub fn temoin(&self) -> impl Fn(&str, Result<(), String>) + Send + 'static {
-        let runtime = Arc::downgrade(&self.0);
+        let runtime = self.faible();
         move |id, resultat| {
-            if let Some(interne) = runtime.upgrade()
-                && let Ok(machine) = Self(interne).machine(Some(id))
+            if let Some(runtime) = runtime.reprendre()
+                && let Ok(machine) = runtime.machine(Some(id))
             {
                 machine.modifier(|e| match resultat {
                     Ok(()) => e.enregistrements += 1,
@@ -209,12 +220,12 @@ impl Runtime {
     /// # Errors
     ///
     /// Si la machine est inconnue.
-    pub fn identifiant(&self, id: Option<&str>) -> Result<&str, Refus> {
-        Ok(&self.machine(id)?.config.id)
+    pub fn identifiant(&self, id: Option<&str>) -> Result<String, Refus> {
+        Ok(self.machine(id)?.config.id.clone())
     }
 
     pub fn vue(&self) -> Vue {
-        let machines = self.0.machines.iter().map(|m| m.vue(self.probleme(m))).collect();
+        let machines = self.machines().iter().map(|m| m.vue(self.probleme(m))).collect();
         let port = self.port();
         Vue {
             maintenant: millis(),
@@ -223,6 +234,11 @@ impl Runtime {
             machines,
             commandes: self.0.config.commandes,
         }
+    }
+
+    /// Ajoute au journal du serveur une ligne qui ne concerne aucune machine. Jamais de secret ici.
+    pub fn noter_serveur(&self, sujet: &'static str, resume: impl Into<String>) {
+        self.modifier_port(|p| p.journal.noter(Sens::Systeme, sujet, resume));
     }
 
     pub fn abonner(&self) -> watch::Receiver<u64> {
@@ -235,26 +251,34 @@ impl Runtime {
     }
 
     /// La machine désignée, ou celle par défaut si aucune ne l'est.
-    fn machine(&self, id: Option<&str>) -> Result<&Arc<Machine>, Refus> {
+    fn machine(&self, id: Option<&str>) -> Result<Arc<Machine>, Refus> {
+        let machines = self.0.machines.read().unwrap_or_else(PoisonError::into_inner);
         let trouvee = match id {
-            Some(id) => self.0.machines.iter().find(|m| m.config.id == id),
-            None => self.0.machines.first(),
+            Some(id) => machines.iter().find(|m| m.config.id == id),
+            None => machines.first(),
         };
-        trouvee.ok_or_else(|| Refus::MachineInconnue(id.unwrap_or_default().into()))
+        trouvee.cloned().ok_or_else(|| Refus::MachineInconnue(id.unwrap_or_default().into()))
     }
 
-    /// Ce qui empêche d'établir la liaison, s'il y a quelque chose.
-    fn probleme(&self, machine: &Machine) -> Option<String> {
+    fn machines(&self) -> Vec<Arc<Machine>> {
+        self.0.machines.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Ce qui ne va pas dans l'adresse que nous annonçons, pour une machine jointe sur ce port.
+    fn probleme_annonce(&self, port_machine: u16) -> Option<String> {
         let Some(ip) = self.0.config.serveur_ip.as_deref() else {
             return Some("COFFEELINK_SERVER_IP n'est pas définie : c'est l'adresse que la machine doit joindre".into());
         };
         let locale = ip.eq_ignore_ascii_case("localhost")
             || ip.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified());
         // Une machine simulée sur la boucle locale est le seul cas où cette adresse a un sens.
-        if locale && machine.config.port == 80 {
-            return Some(format!("COFFEELINK_SERVER_IP vaut {ip} : la machine se connecterait à elle-même"));
-        }
-        machine.probleme().or_else(|| {
+        (locale && port_machine == 80)
+            .then(|| format!("COFFEELINK_SERVER_IP vaut {ip} : la machine se connecterait à elle-même"))
+    }
+
+    /// Ce qui empêche d'établir la liaison, s'il y a quelque chose.
+    fn probleme(&self, machine: &Machine) -> Option<String> {
+        self.probleme_annonce(machine.config.port).or_else(|| machine.probleme()).or_else(|| {
             let port = self.port();
             (port.port == 0).then(|| {
                 port.erreur.clone().unwrap_or_else(|| "le port réservé à la machine n'est pas encore ouvert".into())
@@ -286,7 +310,7 @@ impl Runtime {
     fn machines_a(&self, pair: IpAddr) -> Vec<Arc<Machine>> {
         let pair = pair.to_canonical();
         let nat = self.0.config.machine_source.is_some_and(|ip| ip.to_canonical() == pair);
-        self.0.machines.iter().filter(|m| nat || m.est_a(pair)).cloned().collect()
+        self.machines().into_iter().filter(|m| nat || m.est_a(pair)).collect()
     }
 
     fn port(&self) -> MutexGuard<'_, EtatPort> {

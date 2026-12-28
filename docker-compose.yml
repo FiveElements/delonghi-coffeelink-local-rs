@@ -1,7 +1,9 @@
 services:
   coffeelink:
+    # Publiée par la CI : `edge` suit main, `latest` et les numéros viennent des releases.
+    # `docker compose build` la remplace par une image construite ici.
+    image: ghcr.io/fiveelements/delonghi-coffeelink-local-rs:edge
     build: .
-    image: delonghi-coffeelink-rs:0.1.0
     container_name: delonghi-coffeelink-rs
     init: true
     restart: unless-stopped

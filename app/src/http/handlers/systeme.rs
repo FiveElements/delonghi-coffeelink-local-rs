@@ -3,9 +3,8 @@
 use coffeelink_core::ecam::hexa;
 use coffeelink_core::recettes::SERIE;
 use coffeelink_core::sommes::{differences, perimees};
-use coffeelink_runtime::{Envoi, Fiche, Journaux, Presence, Runtime, Sens};
-use coffeelink_store::{Base, Comptes, Diagnostic, MACHINE_INITIALE, Objet, Propriete};
-use laravel::config::Section;
+use coffeelink_runtime::{Envoi, Journaux, Presence, Runtime, Sens};
+use coffeelink_store::{Base, Comptes, Diagnostic, Objet, Propriete};
 use laravel::http::{IntoResponse, StatusCode};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -14,7 +13,8 @@ use serde_json::{Map, Value, json};
 
 use super::boissons::rendre;
 use super::{Cible, charger, erreur, refuser};
-use crate::config::coffeelink::Coffeelink;
+use crate::config::coffeelink::Impose;
+use crate::parc::{Parc, source_cle};
 
 /// Relevé figé d'un module, sans donnée propre à un appareil.
 const FICHE_APPAREIL: &str = include_str!("../../fiche-appareil.json");
@@ -35,7 +35,6 @@ struct Range {
     proprietes: i64,
     importe: Option<i64>,
     profil: Option<Objet>,
-    dsn: bool,
     ota: Value,
     stockage: Diagnostic,
 }
@@ -49,7 +48,6 @@ impl Range {
             proprietes: donnees.comptes()?.proprietes,
             importe: donnees.meta("importedAt")?,
             profil: donnees.meta("activeProfile")?,
-            dsn: donnees.dsn()?.is_some(),
             ota: ota_cloud(donnees.meta("otaCheck")?),
             stockage: base.diagnostic()?,
         })
@@ -64,7 +62,7 @@ fn ota_cloud(dernier: Option<Value>) -> Value {
 pub async fn show(
     runtime: Inject<Runtime>,
     base: Inject<Base>,
-    config: Section<Coffeelink>,
+    parc: Inject<Parc>,
     Query(cible): Query<Cible>,
 ) -> laravel::Result<Response> {
     let machine = cible.machine.as_deref();
@@ -72,7 +70,7 @@ pub async fn show(
         Ok(lu) => lu,
         Err(refus) => return Ok(refus),
     };
-    let (fiche, sonde) = match (runtime.fiche(machine), runtime.sonder(machine).await) {
+    let (fiche, sonde) = match (runtime.fiche(machine), runtime.interroger(machine).await) {
         (Ok(fiche), Ok(sonde)) => (fiche, sonde),
         (Err(refus), _) | (_, Err(refus)) => return Ok(refuser(&refus)),
     };
@@ -87,7 +85,7 @@ pub async fn show(
     modele["fallback"] = lu.catalogue.repli.into();
     modele["detectedKey"] = identification["key"].clone();
     let champ_du_profil = |cle: &str| range.profil.as_ref().and_then(|p| p.get(cle));
-    let (source_dsn, source_cle) = sources(&fiche, &config, range.dsn);
+    let impose = parc.impose(&fiche.id);
     let serie = range.serie.map(|p| {
         let mut data = p.data;
         data.insert("at".into(), p.at.into());
@@ -101,11 +99,11 @@ pub async fn show(
         "identification": identification,
         "network": {
             "machineIp": fiche.ip, "serverIp": fiche.serveur_ip, "serverPort": fiche.serveur_port,
-            "generation": fiche.generation, "dsn": fiche.dsn, "dsnSource": source_dsn, "note": NOTE_RESEAU,
+            "generation": fiche.generation, "dsn": fiche.dsn, "dsnSource": source_dsn(impose, fiche.dsn.is_some()), "note": NOTE_RESEAU,
         },
         "local": sonde,
         "protocol": {
-            "lanKeyId": fiche.cle_lan_id, "lanKeySet": fiche.cle_lan, "lanKeySource": source_cle,
+            "lanKeyId": fiche.cle_lan_id, "lanKeySet": fiche.cle_lan, "lanKeySource": source_cle(impose, fiche.cle_lan),
             "sessionActive": fiche.session, "lastRegisterAt": fiche.derniere_annonce.unwrap_or(0),
             "keepaliveMs": 2500,
             "sendProperty": fiche.propriete_demande, "monitorProperty": "d302_monitor",
@@ -124,22 +122,12 @@ pub async fn show(
     .into_response())
 }
 
-/// D'où viennent le DSN et la clé LAN. L'environnement ne décrit que la première machine.
-fn sources(fiche: &Fiche, config: &Coffeelink, dsn_range: bool) -> (&'static str, &'static str) {
-    let impose =
-        |v: &Option<String>| fiche.id == MACHINE_INITIALE && v.as_deref().is_some_and(|v| !v.trim().is_empty());
-    let dsn = match fiche.dsn {
-        Some(_) if impose(&config.dsn) => "MACHINE_DSN",
-        Some(_) if dsn_range => "cache local",
-        Some(_) => "lu sur la machine",
-        None => "inconnu",
-    };
-    let cle = match fiche.cle_lan {
-        true if impose(&config.cle_lan) => "LANIP_KEY",
-        true => "cache local",
-        false => "inconnue",
-    };
-    (dsn, cle)
+fn source_dsn(impose: Impose, connu: bool) -> &'static str {
+    match (impose.dsn, connu) {
+        (true, _) => "MACHINE_DSN (environnement)",
+        (false, true) => "lu sur la machine",
+        (false, false) => "inconnu",
+    }
 }
 
 fn stockage(d: &Diagnostic) -> Value {
@@ -187,7 +175,7 @@ pub async fn sommes(
     Query(cible): Query<Cible>,
 ) -> laravel::Result<Response> {
     let id = match runtime.identifiant(cible.machine.as_deref()) {
-        Ok(id) => id.to_owned(),
+        Ok(id) => id,
         Err(refus) => return Ok(refuser(&refus)),
     };
     let [actuelles, precedentes, a_l_import] = task::spawn_blocking(move || {

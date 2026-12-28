@@ -79,7 +79,7 @@ async fn la_fiche_ne_contient_aucun_secret() {
     reponse.assert_ok();
     let corps = reponse.json();
     assert!(!corps.to_string().contains(CLE));
-    let cle = json!([true, 42, "LANIP_KEY"]);
+    let cle = json!([true, 42, "LANIP_KEY (environnement)"]);
     let p = &corps["protocol"];
     assert_eq!(json!([p["lanKeySet"], p["lanKeyId"], p["lanKeySource"]]), cle);
     assert_eq!((&corps["local"]["reachable"], &corps["model"]["fallback"]), (&json!(false), &json!(true)));
@@ -105,7 +105,7 @@ async fn vider_un_journal_exige_de_le_nommer(app: Application) {
     app.delete("/api/journal").await.assert_status(400);
     app.delete("/api/journal?source=autre").await.assert_status(400);
     for source in ["machine", "apps"] {
-        assert_eq!(app.delete(&format!("/api/journal?source={source}")).await.json()["efface"], 0);
+        assert_eq!(app.delete(format!("/api/journal?source={source}")).await.json()["efface"], 0);
     }
     let journal = app.get("/api/journal?depuis=abc").await.json();
     assert_eq!((&journal["complet"], &journal["lignes"]), (&json!(true), &json!([])));

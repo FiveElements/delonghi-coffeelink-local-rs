@@ -3,18 +3,23 @@ import { Button } from '@astryxdesign/core/Button';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { pixel, proportional, Table } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { Timestamp } from '@astryxdesign/core/Timestamp';
 import { VStack } from '@astryxdesign/core/VStack';
+import { ChartColumn, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { Cadre } from '../Cadre';
+import { Cadre, TELEPHONE } from '../Cadre';
+import { ChoixMachine } from '../ChoixMachine';
 import { useStatistiques } from '../compteurs';
-import { appeler, nomMachine, useEtat, type Vue, type VueMachine } from '../etat';
+import { appeler, useEtat, type Vue, type VueMachine } from '../etat';
+import { useMachineChoisie } from '../machine';
 import { Copier } from '../statistiques/Copier';
 import {
     avecUnite,
@@ -30,6 +35,9 @@ import {
 } from '../statistiques/donnees';
 
 const instant = (at: number) => <Timestamp value={at} format="system_date" hasTooltip={false} />;
+
+const ATTENTE = [0, 1, 2];
+const HAUTEUR_BLOC = 160;
 
 type Ligne<T> = T & Record<string, unknown>;
 
@@ -49,6 +57,24 @@ const COLONNES_CONNUS = [
         renderCell: (c: Ligne<Connu>) => avecUnite(c.value, c.unit),
     },
     { key: 'at', header: 'Relevé', width: pixel(104), renderCell: (c: Ligne<Connu>) => instant(c.at) },
+];
+
+/** Sur un téléphone, ce qui précise un compteur passe sous son nom : rien à faire défiler de côté. */
+const COLONNES_CONNUS_TELEPHONE = [
+    {
+        key: 'key',
+        header: 'Compteur',
+        width: proportional(1),
+        renderCell: (c: Ligne<Connu>) => (
+            <VStack>
+                <Text>{libelle(c.key)}</Text>
+                <Text type="supporting" color="secondary">
+                    n° {c.id}, le {instant(c.at)}
+                </Text>
+            </VStack>
+        ),
+    },
+    COLONNES_CONNUS[2],
 ];
 
 const COLONNES_INCONNUS = [
@@ -79,14 +105,28 @@ const COLONNES_MOTS = [
     },
 ];
 
-const COLONNES_NOMMES = [
+const COLONNES_MOTS_TELEPHONE = [
+    {
+        ...COLONNES_MOTS[1],
+        width: proportional(1),
+        renderCell: (m: Ligne<Mot>) => `${m.id} · ${m.key ? libelle(m.key) : 'sens inconnu'}`,
+    },
+    { ...COLONNES_MOTS[2], width: pixel(104) },
+];
+
+const colonnesNommes = (telephone: boolean) => [
     {
         key: 'prop',
         header: 'Compteur',
-        width: proportional(1, { minWidth: 180 }),
+        width: proportional(1, telephone ? undefined : { minWidth: 180 }),
         renderCell: (c: Ligne<Nomme>) => (
             <VStack>
                 <Text>{nomDuCompteur(c)}</Text>
+                {telephone && (
+                    <Text type="supporting" color="secondary">
+                        le {instant(c.at)}
+                    </Text>
+                )}
                 <Text type="supporting" color="secondary" wordBreak="break-all">
                     {c.prop}
                     {c.source === 'eletta' && ' · nom relevé sur une Eletta Explore'}
@@ -108,7 +148,9 @@ const COLONNES_NOMMES = [
         align: 'end' as const,
         renderCell: (c: Ligne<Nomme>) => (c.value === null ? 'Illisible' : avecUnite(c.value, c.unit)),
     },
-    { key: 'at', header: 'Relevé', width: pixel(104), renderCell: (c: Ligne<Nomme>) => instant(c.at) },
+    ...(telephone
+        ? []
+        : [{ key: 'at', header: 'Relevé', width: pixel(104), renderCell: (c: Ligne<Nomme>) => instant(c.at) }]),
 ];
 
 function Bloc({
@@ -141,8 +183,8 @@ function Boissons({ stats }: { stats: Record<string, number> }) {
     return (
         <Bloc titre="Boissons préparées">
             <VStack gap={1}>
-                <Text type="display-2" hasTabularNumbers>
-                    {nombre(total)}
+                <Text type="large" weight="semibold" hasTabularNumbers>
+                    {nombre(total)} boissons
                 </Text>
                 <Text color="secondary">
                     {partiel
@@ -164,7 +206,15 @@ function Boissons({ stats }: { stats: Record<string, number> }) {
     );
 }
 
-function Nommes({ releve, bloque, lire }: { releve: Releve; bloque: boolean; lire: (portee: 'app' | 'tous') => void }) {
+interface PropsNommes {
+    releve: Releve;
+    /** Pourquoi rien ne peut être demandé maintenant. */
+    blocage: string | null;
+    lire: (portee: 'app' | 'tous') => void;
+}
+
+function Nommes({ releve, blocage, lire }: PropsNommes) {
+    const colonnes = colonnesNommes(useMediaQuery(TELEPHONE));
     const lus = releve.named.filter((c) => !c.absent);
     const absents = releve.named.filter((c) => c.absent);
     const { app, tous } = releve.namedScopes;
@@ -191,14 +241,17 @@ function Nommes({ releve, bloque, lire }: { releve: Releve; bloque: boolean; lir
             <HStack gap={2} wrap="wrap">
                 <Button
                     label={`Lire les ${app} de l'application`}
+                    icon={<Icon icon={RefreshCw} />}
                     variant="secondary"
-                    isDisabled={bloque}
+                    isDisabled={blocage !== null}
+                    tooltip={blocage ?? undefined}
                     onClick={() => lire('app')}
                 />
                 <Button
                     label={`Essayer les ${tous} noms connus`}
-                    variant="ghost"
-                    isDisabled={bloque}
+                    variant="secondary"
+                    isDisabled={blocage !== null}
+                    tooltip={blocage ?? undefined}
                     onClick={() => lire('tous')}
                 />
             </HStack>
@@ -207,16 +260,18 @@ function Nommes({ releve, bloque, lire }: { releve: Releve; bloque: boolean; lir
                     lignes.length > 0 && (
                         <VStack key={titre} gap={2}>
                             <Heading level={3}>{titre}</Heading>
-                            <Table
-                                data={lignes as Ligne<Nomme>[]}
-                                columns={COLONNES_NOMMES}
-                                idKey="prop"
-                                density="compact"
-                            />
+                            <Table data={lignes as Ligne<Nomme>[]} columns={colonnes} idKey="prop" density="compact" />
                         </VStack>
                     ),
             )}
-            {!lus.length && <EmptyState isCompact title="Aucun compteur nommé lu" />}
+            {!lus.length && (
+                <EmptyState
+                    isCompact
+                    icon={<Icon icon={ChartColumn} size="lg" />}
+                    title="Aucun compteur nommé lu"
+                    description="Commencer par ceux de l'application : ils sont moins nombreux, donc plus vite lus."
+                />
+            )}
             {absents.length > 0 && (
                 <Collapsible trigger={`${absents.length} nom(s) absent(s) sur cette machine`} defaultIsOpen={false}>
                     <Text color="secondary" wordBreak="break-all">
@@ -235,7 +290,9 @@ function Machine({ machine }: { machine: VueMachine }) {
     const [info, setInfo] = useState<string | null>(null);
     const { encours, attente, finies } = machine.file;
     const manquee = !encours && finies[0]?.etat === 'echouee' ? finies[0] : null;
-    const bloque = machine.probleme !== null || envoi || machine.file.total > 0;
+    const occupee = envoi || machine.file.total > 0;
+    const blocage = machine.probleme ?? (occupee ? 'Une demande est déjà en cours' : null);
+    const telephone = useMediaQuery(TELEPHONE);
 
     async function demander(corps: { ranges: [number, number][]; sync: true } | { named: string }) {
         setEnvoi(true);
@@ -262,15 +319,18 @@ function Machine({ machine }: { machine: VueMachine }) {
                 <HStack gap={2} wrap="wrap">
                     <Button
                         label="Lire les compteurs"
+                        icon={<Icon icon={RefreshCw} />}
                         variant="primary"
-                        isLoading={envoi || machine.file.total > 0}
-                        isDisabled={bloque || !releve}
+                        isLoading={occupee}
+                        isDisabled={blocage !== null || !releve}
+                        tooltip={blocage ?? undefined}
                         onClick={() => releve && void demander({ ranges: releve.ranges.known, sync: true })}
                     />
                     <Button
                         label="Tout balayer"
                         variant="secondary"
-                        isDisabled={bloque || !releve}
+                        isDisabled={blocage !== null || !releve}
+                        tooltip={blocage ?? undefined}
                         onClick={() => releve && void demander({ ranges: releve.ranges.all, sync: true })}
                     />
                 </HStack>
@@ -299,9 +359,10 @@ function Machine({ machine }: { machine: VueMachine }) {
                     <Text color="secondary">Demande en attente : la machine viendra la chercher.</Text>
                 )}
             </VStack>
-            {!releve && !erreur && <ProgressBar label="Chargement des compteurs" value={0} isIndeterminate />}
+            {!releve && !erreur && ATTENTE.map((i) => <Skeleton key={i} index={i} height={HAUTEUR_BLOC} radius={4} />)}
             {releve?.count === 0 && (
                 <EmptyState
+                    icon={<Icon icon={ChartColumn} size="lg" />}
                     title="Aucun compteur enregistré"
                     description="Les lire lance l'écoute de la machine, et ne change rien à ses réglages."
                 />
@@ -322,13 +383,13 @@ function Machine({ machine }: { machine: VueMachine }) {
                 >
                     <Table
                         data={releve.known as Ligne<Connu>[]}
-                        columns={COLONNES_CONNUS}
+                        columns={telephone ? COLONNES_CONNUS_TELEPHONE : COLONNES_CONNUS}
                         idKey="id"
                         density="compact"
                     />
                 </Bloc>
             )}
-            {releve && <Nommes releve={releve} bloque={bloque} lire={(portee) => void demander({ named: portee })} />}
+            {releve && <Nommes releve={releve} blocage={blocage} lire={(portee) => void demander({ named: portee })} />}
             {releve?.sync && (
                 <Bloc
                     titre="Mesures des grains"
@@ -350,7 +411,7 @@ function Machine({ machine }: { machine: VueMachine }) {
                 >
                     <Table
                         data={releve.sync.words as Ligne<Mot>[]}
-                        columns={COLONNES_MOTS}
+                        columns={telephone ? COLONNES_MOTS_TELEPHONE : COLONNES_MOTS}
                         idKey="id"
                         density="compact"
                     />
@@ -378,8 +439,7 @@ function Machine({ machine }: { machine: VueMachine }) {
 
 export default function Statistiques({ vue: initiale }: { vue: Vue }) {
     const { vue, branche } = useEtat(initiale);
-    const [choisie, setChoisie] = useState(vue.machines[0]?.id);
-    const machine = vue.machines.find((m) => m.id === choisie) ?? vue.machines[0];
+    const { machine, choisir } = useMachineChoisie(vue.machines);
 
     return (
         <Cadre
@@ -387,15 +447,8 @@ export default function Statistiques({ vue: initiale }: { vue: Vue }) {
             branche={branche}
             description="La machine compte par famille de boissons, jamais tasse par tasse."
         >
-            {vue.machines.length > 1 && (
-                <Selector
-                    label="Machine"
-                    options={vue.machines.map((m) => ({ value: m.id, label: nomMachine(m) }))}
-                    value={machine?.id}
-                    onChange={(id) => id && setChoisie(id)}
-                />
-            )}
-            {machine ? <Machine key={machine.id} machine={machine} /> : <EmptyState title="Aucune machine" />}
+            <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
+            {machine && <Machine key={machine.id} machine={machine} />}
         </Cadre>
     );
 }

@@ -4,22 +4,28 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Timestamp } from '@astryxdesign/core/Timestamp';
 import { VStack } from '@astryxdesign/core/VStack';
+import { Hash, RefreshCw } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Cadre } from '../Cadre';
-import { appeler, libelleEtat, nomMachine, useEtat, type Vue, type VueMachine } from '../etat';
+import { ChoixMachine } from '../ChoixMachine';
+import { appeler, libelleEtat, useEtat, type Vue, type VueMachine } from '../etat';
+import { useMachineChoisie } from '../machine';
 import { hexa, nomsSaisis, type EtatSommes, type Systeme as Fiche } from '../systeme/donnees';
 import { Journal } from '../systeme/Journal';
 
 const ABSENT = 'Inconnu';
+const ATTENTE = [0, 1, 2, 3];
+const HAUTEUR_BLOC = 200;
 
 /** Relit la fiche à la demande, et quand la machine a fini de répondre. */
 function useFiche(machine: VueMachine) {
@@ -87,7 +93,7 @@ const Octets = ({ children }: { children: string }) => (
 
 const depuis = (at: number | null) => (at ? <Timestamp value={at} format="relative" isLive /> : 'Jamais');
 
-function Lecture({ bloque, lire }: { bloque: boolean; lire: (noms: string[]) => void }) {
+function Lecture({ blocage, lire }: { blocage: string | null; lire: (noms: string[]) => void }) {
     const [saisie, setSaisie] = useState('');
     const noms = nomsSaisis(saisie);
     return (
@@ -107,8 +113,10 @@ function Lecture({ bloque, lire }: { bloque: boolean; lire: (noms: string[]) => 
                 />
                 <Button
                     label="Lire"
+                    icon={<Icon icon={RefreshCw} />}
                     variant="secondary"
-                    isDisabled={bloque || !noms.length}
+                    isDisabled={blocage !== null || !noms.length}
+                    tooltip={blocage ?? undefined}
                     onClick={() => lire(noms)}
                 />
             </HStack>
@@ -120,7 +128,8 @@ function Machine({ machine }: { machine: VueMachine }) {
     const { fiche, erreur, chargement, relire } = useFiche(machine);
     const [envoi, setEnvoi] = useState(false);
     const [echec, setEchec] = useState<string | null>(null);
-    const bloque = machine.probleme !== null || envoi;
+    const blocage = machine.probleme ?? (envoi ? 'Une demande part déjà' : null);
+    const bouton = { variant: 'secondary', isDisabled: blocage !== null, tooltip: blocage ?? undefined } as const;
     const { encours, finies } = machine.file;
     const manquee = !encours && finies[0]?.etat === 'echouee' ? finies[0] : null;
 
@@ -139,18 +148,16 @@ function Machine({ machine }: { machine: VueMachine }) {
     const actions = (
         <VStack gap={4}>
             <HStack gap={2} wrap="wrap">
-                <Button label="Actualiser" variant="primary" isLoading={chargement} onClick={relire} />
                 <Button
-                    label="Lire l'état"
-                    isDisabled={bloque}
-                    onClick={() => void demander('presence', { force: true })}
+                    label="Actualiser"
+                    icon={<Icon icon={RefreshCw} />}
+                    variant="primary"
+                    isLoading={chargement}
+                    onClick={relire}
                 />
-                <Button label="Lire le modèle" isDisabled={bloque} onClick={() => void demander('model')} />
-                <Button
-                    label="Lire les sommes de contrôle"
-                    isDisabled={bloque}
-                    onClick={() => void demander('checksums')}
-                />
+                <Button {...bouton} label="Lire l'état" onClick={() => void demander('presence', { force: true })} />
+                <Button {...bouton} label="Lire le modèle" onClick={() => void demander('model')} />
+                <Button {...bouton} label="Lire les sommes de contrôle" onClick={() => void demander('checksums')} />
             </HStack>
             {machine.probleme && <Banner status="warning" title="Lecture impossible" description={machine.probleme} />}
             {echec && <Banner status="error" title="Action refusée" description={echec} />}
@@ -167,7 +174,20 @@ function Machine({ machine }: { machine: VueMachine }) {
             )}
         </VStack>
     );
-    if (!fiche) return actions;
+    if (!fiche) {
+        return (
+            <VStack gap={8}>
+                {actions}
+                {!erreur && (
+                    <Grid columns={{ minWidth: 320, max: 2 }} gap={8}>
+                        {ATTENTE.map((i) => (
+                            <Skeleton key={i} index={i} height={HAUTEUR_BLOC} radius={4} />
+                        ))}
+                    </Grid>
+                )}
+            </VStack>
+        );
+    }
 
     const { deviceSheet, model, identification, network, local, protocol, ota, storage, machineState } = fiche.systeme;
     const { checksums, changed, previous } = fiche.sommes;
@@ -246,8 +266,9 @@ function Machine({ machine }: { machine: VueMachine }) {
                     ) : (
                         <EmptyState
                             isCompact
+                            icon={<Icon icon={Hash} size="lg" />}
                             title="Aucun relevé"
-                            description="Elles disent ce qui a changé sur la machine sans tout relire."
+                            description="Les lire dira ce qui a changé sur la machine, sans tout relire."
                         />
                     )}
                 </Bloc>
@@ -344,15 +365,14 @@ function Machine({ machine }: { machine: VueMachine }) {
                     ))}
                 </List>
             </Bloc>
-            <Lecture bloque={bloque} lire={(props) => void demander('read', { props })} />
+            <Lecture blocage={blocage} lire={(props) => void demander('read', { props })} />
         </VStack>
     );
 }
 
 export default function Systeme({ vue: initiale }: { vue: Vue }) {
     const { vue, branche } = useEtat(initiale);
-    const [choisie, setChoisie] = useState(vue.machines[0]?.id);
-    const machine = vue.machines.find((m) => m.id === choisie) ?? vue.machines[0];
+    const { machine, choisir } = useMachineChoisie(vue.machines);
 
     return (
         <Cadre
@@ -360,15 +380,8 @@ export default function Systeme({ vue: initiale }: { vue: Vue }) {
             branche={branche}
             description="La fiche technique du serveur et de la machine. Rien ici n'agit sur la machine."
         >
-            {vue.machines.length > 1 && (
-                <Selector
-                    label="Machine"
-                    options={vue.machines.map((m) => ({ value: m.id, label: nomMachine(m) }))}
-                    value={machine?.id}
-                    onChange={(id) => id && setChoisie(id)}
-                />
-            )}
-            {machine ? <Machine key={machine.id} machine={machine} /> : <EmptyState title="Aucune machine" />}
+            <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
+            {machine && <Machine key={machine.id} machine={machine} />}
             <Journal vue={vue} />
         </Cadre>
     );

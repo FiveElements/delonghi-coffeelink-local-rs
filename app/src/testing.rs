@@ -17,5 +17,11 @@ pub fn configure() -> ApplicationBuilder {
         ("LANIP_KEY", ""),
         ("ALLOWED_HOSTS", ""),
         ("DATABASE_FILE", ":memory:"),
+        ("MACHINE_DSN", ""),
+        // Aucun test ne doit pouvoir joindre les vrais services : rien n'écoute à cette adresse.
+        ("GIGYA_URL", "http://127.0.0.1:9"),
+        ("AYLA_USER_URL", "http://127.0.0.1:9"),
+        ("AYLA_DEVICE_URL", "http://127.0.0.1:9"),
+        ("AYLA_TOKEN", ""),
     ])
 }

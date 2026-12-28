@@ -1,5 +1,6 @@
 //! Ce que nous disons à la machine : `local_reg`, et la lecture de son DSN.
 
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,12 +11,13 @@ use hyper::header::{CONNECTION, CONTENT_TYPE, HOST};
 use hyper::{Method, Request};
 use hyper_util::rt::TokioIo;
 use serde_json::{Value, json};
-use tokio::net::TcpStream;
+use tokio::net::{TcpStream, lookup_host};
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use crate::depot::Contenu;
 use crate::etat::EtatMachine;
 use crate::machine::Machine;
+use crate::parc::Sonde;
 use crate::{Runtime, Sens, millis};
 
 const PERIODE: Duration = Duration::from_millis(2500);
@@ -23,7 +25,8 @@ const REPONSE_MAX: usize = 64 * 1024;
 
 pub(crate) type Erreur = Box<dyn std::error::Error + Send + Sync>;
 
-/// S'annonce tant que l'écoute est active. Une seule boucle tourne à la fois par machine.
+/// S'annonce tant que l'écoute est active. Une seule boucle tourne à la fois par machine ; elle
+/// s'arrête d'elle-même quand la machine est retirée, qui n'a alors plus ni écoute ni demande.
 pub(crate) async fn boucle(rt: Runtime, machine: Arc<Machine>) {
     machine.modifier(|e| e.noter(Sens::Systeme, "écoute", "démarrée"));
     if machine.etat().dsn.is_none() {
@@ -53,6 +56,8 @@ pub(crate) async fn boucle(rt: Runtime, machine: Arc<Machine>) {
 
 /// Le temps ne passe pas tout seul dans la file : une machine qui ne vient jamais n'y changerait rien.
 fn avancer(e: &mut EtatMachine) {
+    // Relevé sur une ECAM réelle : en veille, elle rend ses propriétés mais ignore les trames.
+    let veille = e.monitor.as_ref().is_some_and(|m| m.monitor.state_byte == 0x04);
     for evenement in e.file.tic(millis()) {
         let resume = match evenement {
             Evenement::Muette { id, libelle, restantes } => {
@@ -67,7 +72,10 @@ fn avancer(e: &mut EtatMachine) {
             Evenement::Repris { id, pas } => format!("{id} · « {pas} » sans réponse, remis en fin de tâche"),
             Evenement::Perdu { id, pas } => format!("{id} · « {pas} » sans réponse après reprise : abandonné"),
             Evenement::Finie { id, libelle, motif: None, .. } => format!("{id} « {libelle} » terminée"),
-            Evenement::Finie { id, libelle, motif: Some(motif), .. } => format!("{id} « {libelle} » : {motif}"),
+            Evenement::Finie { id, libelle, motif: Some(motif), .. } => {
+                let indice = if veille && motif.contains("sans réponse") { " (machine en veille ?)" } else { "" };
+                format!("{id} « {libelle} » : {motif}{indice}")
+            }
         };
         e.noter(Sens::Systeme, "tâche", resume);
     }
@@ -97,19 +105,45 @@ async fn annoncer(rt: &Runtime, machine: &Machine) {
 }
 
 async fn lire_dsn(machine: &Machine) {
-    let resultat = requete(machine, Method::GET, "/regtoken.json", None, 4).await;
-    let dsn = resultat.and_then(|(_, corps)| {
-        let json: Value = serde_json::from_slice(&corps)?;
-        json["host_symname"].as_str().map(str::to_owned).ok_or_else(|| "réponse sans host_symname".into())
-    });
-    machine.modifier(|e| match dsn {
-        Ok(dsn) => {
+    let sonde = sonder(machine).await;
+    machine.modifier(|e| match sonde.dsn {
+        Some(dsn) => {
             e.noter(Sens::Entrant, "DSN", "lu sur la machine");
             machine.deposer(Contenu::Dsn(dsn.clone()));
             e.dsn = Some(dsn);
         }
-        Err(erreur) => e.noter(Sens::Entrant, "DSN", format!("inconnu : {erreur}")),
+        None => {
+            let motif = sonde.erreur.unwrap_or_else(|| "réponse sans host_symname".into());
+            e.noter(Sens::Entrant, "DSN", format!("inconnu : {motif}"));
+        }
     });
+}
+
+pub(crate) async fn sonder(machine: &Machine) -> Sonde {
+    let hote = machine.config.ip.clone();
+    match requete(machine, Method::GET, "/regtoken.json", None, 4).await {
+        Ok((statut, corps)) => {
+            let json: Value = serde_json::from_slice(&corps).unwrap_or_default();
+            let dsn = json["host_symname"].as_str().filter(|dsn| dsn_valide(dsn)).map(str::to_owned);
+            Sonde { hote, statut: Some(statut), dsn, erreur: None }
+        }
+        Err(erreur) => Sonde { hote, statut: None, dsn: None, erreur: Some(erreur.to_string()) },
+    }
+}
+
+/// N'importe quel serveur peut répondre à cette adresse, et ce numéro entre ensuite dans une URL.
+fn dsn_valide(dsn: &str) -> bool {
+    dsn.len() >= 6 && dsn.bytes().all(|o| o.is_ascii_alphanumeric() || o == b'-')
+}
+
+/// La machine n'écoute qu'en IPv4, et refuse un en-tête `Host` qui ne soit pas son adresse.
+async fn resoudre(hote: &str, port: u16) -> Result<SocketAddr, Erreur> {
+    if let Ok(ip) = hote.parse::<IpAddr>() {
+        return Ok((ip, port).into());
+    }
+    let adresses = lookup_host((hote, port)).await;
+    let ipv4 = adresses.map_err(|e| format!("nom d'hôte « {hote} » non résolu ({e})"))?.find(SocketAddr::is_ipv4);
+    ipv4.ok_or_else(|| format!("nom d'hôte « {hote} » sans adresse IPv4").into())
 }
 
 /// Une requête HTTP directe : ni proxy système, ni redirection, en-têtes dans la casse habituelle.
@@ -123,15 +157,19 @@ pub(crate) async fn requete(
     let config = &machine.config;
     let hote = config.ip.as_deref().ok_or("adresse de la machine non configurée")?;
     timeout(Duration::from_secs(secondes), async {
-        let flux = TcpStream::connect((hote, config.port)).await?;
-        let adresse = flux.peer_addr()?.ip();
-        machine.etat().adresse = Some(adresse);
+        let adresse = resoudre(hote, config.port).await?;
+        let flux = TcpStream::connect(adresse).await?;
+        machine.etat().adresse = Some(adresse.ip());
         let (mut envoi, connexion) = hyper::client::conn::http1::Builder::new()
             .title_case_headers(true)
             .handshake::<_, Full<Bytes>>(TokioIo::new(flux))
             .await?;
         tokio::spawn(connexion);
-        let mut requete = Request::builder().method(methode).uri(chemin).header(HOST, hote).header(CONNECTION, "close");
+        let mut requete = Request::builder()
+            .method(methode)
+            .uri(chemin)
+            .header(HOST, adresse.ip().to_string())
+            .header(CONNECTION, "close");
         if corps.is_some() {
             requete = requete.header(CONTENT_TYPE, "application/json");
         }

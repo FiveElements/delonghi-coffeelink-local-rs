@@ -40,7 +40,7 @@ pub struct Fiche {
 
 /// La réponse de la machine à `/regtoken.json`, le seul point qu'elle expose sans clé.
 #[derive(Debug, Clone, Default, Serialize)]
-pub struct Sonde {
+pub struct PointLocal {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -83,11 +83,11 @@ impl Runtime {
         Ok(Fiche {
             id: config.id.clone(),
             ip: config.ip.clone(),
-            generation: match config.generation {
+            generation: match e.generation {
                 Generation::Classic => "classic",
                 Generation::Striker => "striker",
             },
-            propriete_demande: config.generation.propriete_demande(),
+            propriete_demande: e.generation.propriete_demande(),
             dsn: e.dsn.clone(),
             cle_lan: !config.cle_lan.is_empty(),
             cle_lan_id: config.cle_lan_id,
@@ -105,20 +105,20 @@ impl Runtime {
     ///
     /// # Errors
     ///
-    /// Si la machine est inconnue. Une machine injoignable se dit dans la [`Sonde`].
-    pub async fn sonder(&self, id: Option<&str>) -> Result<Sonde, Refus> {
+    /// Si la machine est inconnue. Une machine injoignable se dit dans la [`PointLocal`].
+    pub async fn interroger(&self, id: Option<&str>) -> Result<PointLocal, Refus> {
         let machine = self.machine(id)?;
-        let resultat = requete(machine, Method::GET, "/regtoken.json", None, 4).await;
-        let base = Sonde { host: machine.config.ip.clone(), at: millis(), ..Sonde::default() };
+        let resultat = requete(&machine, Method::GET, "/regtoken.json", None, 4).await;
+        let base = PointLocal { host: machine.config.ip.clone(), at: millis(), ..PointLocal::default() };
         Ok(match resultat {
-            Ok((statut, corps)) => Sonde {
+            Ok((statut, corps)) => PointLocal {
                 ip: machine.etat().adresse,
                 reachable: true,
                 status: Some(statut),
                 regtoken: serde_json::from_slice(&corps).ok().and_then(masquer),
                 ..base
             },
-            Err(erreur) => Sonde { error: Some(erreur.to_string()), ..base },
+            Err(erreur) => PointLocal { error: Some(erreur.to_string()), ..base },
         })
     }
 
@@ -129,7 +129,7 @@ impl Runtime {
     /// Comme [`Runtime::demander`].
     pub fn demander_presence(&self, id: Option<&str>, force: bool) -> Result<Presence, Refus> {
         let machine = self.machine(id)?;
-        if let Some(probleme) = self.probleme(machine) {
+        if let Some(probleme) = self.probleme(&machine) {
             return Err(Refus::Impossible(probleme));
         }
         {
@@ -161,7 +161,7 @@ impl Runtime {
         let fin = derniere_ligne();
         let mut evince = 0;
         let mut lignes = Vec::new();
-        for machine in &self.0.machines {
+        for machine in self.machines() {
             let e = machine.etat();
             evince = evince.max(e.journal.evince);
             lignes.extend(e.journal.lignes().into_iter().map(|l| (Some(machine.config.id.clone()), l)));
@@ -180,7 +180,7 @@ impl Runtime {
 
     /// Efface tous les journaux, pour tous les écrans. Rend le nombre de lignes effacées.
     pub fn vider_journaux(&self) -> usize {
-        let machines: usize = self.0.machines.iter().map(|m| m.modifier(|e| e.journal.vider())).sum();
+        let machines: usize = self.machines().iter().map(|m| m.modifier(|e| e.journal.vider())).sum();
         let mut effacees = 0;
         self.modifier_port(|p| {
             effacees = machines + p.journal.vider();

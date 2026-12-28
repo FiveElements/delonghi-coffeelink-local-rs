@@ -1,6 +1,8 @@
 import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
+import { Copy } from 'lucide-react';
 import { useState } from 'react';
 
 import { tsv } from './donnees';
@@ -47,7 +49,13 @@ export function Copier({ label, lignes }: Props) {
                     {resultat}
                 </Text>
             )}
-            <Button label={label} variant="ghost" size="sm" onClick={() => void cliquer()}>
+            <Button
+                label={label}
+                icon={<Icon icon={Copy} />}
+                variant="secondary"
+                size="sm"
+                onClick={() => void cliquer()}
+            >
                 Copier
             </Button>
         </HStack>

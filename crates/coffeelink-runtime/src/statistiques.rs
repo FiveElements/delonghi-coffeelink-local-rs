@@ -150,7 +150,7 @@ pub(crate) fn recevoir_inconnue(machine: &Machine, e: &mut EtatMachine, nom: &st
         return;
     }
     // L'écho de nos propres demandes n'apprend rien sur la machine.
-    if nom == machine.config.generation.propriete_demande() {
+    if nom == e.generation.propriete_demande() {
         e.noter(Sens::Entrant, "propriété", format!("{nom} : écho d'une demande"));
         return;
     }

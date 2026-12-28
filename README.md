@@ -16,7 +16,7 @@ Il faut Rust (la version est fixée par `rust-toolchain.toml`) et Node.js pour c
 
 ```sh
 cd app
-cp .env.example .env        # puis renseigner COFFEELINK_SERVER_IP, MACHINE_IP, LANIP_KEY, LANIP_KEY_ID
+cp .env.example .env        # puis renseigner COFFEELINK_SERVER_IP
 cargo run -- key:generate
 npm ci && npm run build
 cargo run                   # interface sur http://localhost:8000
@@ -25,6 +25,15 @@ cargo run                   # interface sur http://localhost:8000
 **Arrêter d'abord le serveur Node.js** : la machine ne garde qu'un seul interlocuteur local. Rien ne
 lui est envoyé avant d'avoir lancé l'écoute depuis l'interface ; elle s'arrête seule après 5 minutes.
 La machine doit pouvoir joindre ce poste sur le port 3000 (pare-feu).
+
+### Déclarer la machine
+
+La page **Machines** ajoute, nomme, configure et retire les machines, sans redémarrer. Pour chacune :
+donner son adresse sur le réseau local, puis récupérer sa clé LAN avec le compte De'Longhi de son
+propriétaire. C'est le seul moment où ce serveur sort du réseau local, et seulement sur demande ; le
+mot de passe n'est jamais enregistré. La mémorisation de la session du compte est facultative.
+
+La récupération de la clé n'a été essayée que contre de faux services.
 
 ### Avec Docker
 
@@ -40,7 +49,8 @@ COFFEELINK_SERVER_IP=192.168.x.x
 MACHINE_SOURCE_IP=172.18.0.1
 ```
 
-`MACHINE_IP`, `LANIP_KEY` et `LANIP_KEY_ID` s'y ajoutent si la base ne les contient pas. Puis :
+`MACHINE_IP`, `LANIP_KEY` et `LANIP_KEY_ID` peuvent s'y ajouter : ils l'emportent alors sur la page
+Machines pour la première machine. Puis :
 
 ```sh
 docker compose up -d --build    # interface sur http://localhost:8000, réservée à ce poste
@@ -50,6 +60,19 @@ docker compose down             # la base reste dans le volume delonghi-coffeeli
 
 Le pare-feu de l'hôte doit laisser la machine joindre le port 3000.
 
+### Brancher un assistant (MCP)
+
+La page « Accès MCP » crée des jetons et montre la commande à lancer pour Claude Code :
+
+```sh
+claude mcp add --transport http delonghi http://<serveur>:8000/mcp --header "Authorization: Bearer <jeton>"
+```
+
+Un jeton n'est affiché qu'à sa création ; la base n'en garde que l'empreinte. Il ne donne que les
+portées cochées : la lecture ne déclenche rien sur la machine, l'action peut préparer une boisson.
+Le point d'accès est toujours ouvert, mais refuse tout sans jeton valide : pour le couper, révoquer
+les jetons. `COFFEELINK_COMMANDES=false` y interdit aussi toute commande à la machine.
+
 ### Reprendre la base de la version Node.js
 
 Le schéma est le même (v4). Travailler sur une **copie**, faite avec `VACUUM INTO` (copier le seul
@@ -57,6 +80,18 @@ fichier `.db` perdrait les dernières écritures), et l'indiquer dans `DATABASE_
 ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à jour.
 
 `node scripts/verif-base.mjs <version Node.js> [base]` vérifie qu'un aller-retour ne perd rien.
+
+## Intégration continue et releases
+
+- **CI** (`.github/workflows/ci.yml`) : format, clippy et tests Rust, contrôles et build de l'interface, puis
+  image Docker démarrée et interrogée (`scripts/essai-image.sh`). Depuis `main`, l'image essayée est publiée
+  sous `ghcr.io/fiveelements/delonghi-coffeelink-local-rs:edge`.
+- **Release** (`release.yml`) : mettre `version` à jour dans `Cargo.toml`, puis
+  `git tag -a v0.2.0 -m "…" && git push origin v0.2.0`. L'image amd64 + arm64 est publiée sous
+  `0.2.0`, `0.2` et `latest`, avec une release GitHub. Une étiquette qui ne porte pas la version de
+  `Cargo.toml` est refusée.
+
+Le dépôt étant privé, tirer l'image demande `docker login ghcr.io` avec un jeton `read:packages`.
 
 ## Architecture
 
@@ -72,7 +107,8 @@ d'écoute, séparé de celui de l'interface.
 
 ## Sécurité
 
-Comme la version Node.js, ce serveur n'a pas d'authentification : ne pas l'exposer sur Internet.
+Comme la version Node.js, l'interface n'a pas d'authentification : ne pas l'exposer sur Internet. Seul
+`/mcp` exige un jeton, que l'interface permet à tout le réseau local de créer.
 Le fichier `app/.env` et la base contiennent les clés LAN : les traiter comme des fichiers de mots de passe.
 
 ## Licence

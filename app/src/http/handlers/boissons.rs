@@ -18,7 +18,7 @@ pub async fn page(runtime: Inject<Runtime>) -> Page {
 
 #[laravel::query]
 pub struct Profil {
-    profile: Option<u8>,
+    pub(super) profile: Option<u8>,
 }
 
 pub async fn index(

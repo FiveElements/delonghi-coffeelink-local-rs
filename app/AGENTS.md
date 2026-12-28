@@ -11,7 +11,11 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - **Commandes actives par défaut** : tout ce qui agit sur la machine est un `Genre::Commande`, refusé
   avec `COFFEELINK_COMMANDES=false`. Une commande servie n'est jamais renvoyée d'office ; un arrêt
   passe devant tout le reste.
-- Ne jamais écrire une clé LAN dans un journal, une réponse HTTP, un test ou un commit.
+- Ne jamais écrire une clé LAN, un mot de passe ou un jeton de compte dans un journal, une réponse
+  HTTP, un test ou un commit.
+- La **base** dit quelles machines existent. Toute modification passe par `Parc::modifier`, qui écrit,
+  relit la liste et la donne à `Runtime::synchroniser`. Changer l'adresse ou la clé remplace la
+  machine : ses demandes sont annulées, elles ne partent jamais vers la nouvelle.
 - Le schéma SQLite reste **v4** tant qu'un retour à la version Node.js doit rester possible. Diesel est
   synchrone : jamais d'écriture sous le verrou d'une session.
 - L'API n'a pas d'authentification : ne pas ouvrir CORS, ne pas retirer `garde_navigateur`.
@@ -22,6 +26,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `src/app.rs` — configuration, routage, middlewares, ouverture du port de la machine.
 - `src/config/` — réglages lus dans l'environnement (voir `.env.example`).
 - `src/enregistrement.rs` — range en base, dans son propre fil, ce que le runtime dépose.
+- `src/parc.rs` — machines de la base, réglages imposés par l'environnement ; `src/cloud.rs` — compte
+  De'Longhi, pour la seule clé LAN.
 - `src/http/` — handlers et middlewares ; `src/routes/` — `web.rs`, `api.rs`.
 - `resources/js/pages/` — pages Inertia ; `resources/js/etat.ts` — état reçu par SSE ;
   `resources/js/compteurs.ts` — compteurs relus dans la base ; `resources/js/boissons.ts` et
@@ -29,8 +35,14 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `src/compteurs.rs`, `resources/js/statistiques/` — compteurs numérotés, nommés et mesures des grains ;
   `src/http/handlers/systeme.rs`, `resources/js/systeme/` — fiche technique, sommes de contrôle, journal.
   `src/fiche-appareil.json` est un relevé figé, sans donnée propre à un appareil.
+- `resources/theme/coffeelink.ts` — thème, seul endroit où se règle une couleur ou une taille ; `npm run theme` le
+  régénère dans `genere/`. Règles d'écran : `../DESIGN.md`.
+- `src/jetons.rs`, `src/http/handlers/mcp.rs` — accès MCP ; les outils (`mcp/outils.rs`) appellent les
+  handlers des routes HTTP, jamais le runtime pour agir. Une lecture ne met rien en file.
 - `src/grains.rs`, `resources/js/grains/` — configurations mémorisées et visuels des grains ; les
   trames sont dans `coffeelink-core`. Illustrations de `public/grains/` : propriété de De'Longhi.
+- `resources/js/machine.ts`, `resources/js/ChoixMachine.tsx` — machine affichée, commune à toutes les
+  pages ; `resources/js/machines/` — configuration d'une machine.
 - `tests/` — tests HTTP (`#[laravel::test]`).
 
 ## Commandes

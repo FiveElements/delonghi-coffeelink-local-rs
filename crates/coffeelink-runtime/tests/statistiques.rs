@@ -246,12 +246,12 @@ async fn la_sonde_ne_rend_pas_le_jeton_d_enregistrement() {
         let reponse = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{corps}", corps.len());
         flux.write_all(reponse.as_bytes()).await.unwrap();
     };
-    let (sonde, ()) = tokio::join!(rt.sonder(None), repondre);
+    let (sonde, ()) = tokio::join!(rt.interroger(None), repondre);
     let sonde = sonde.unwrap();
     assert_eq!((sonde.reachable, sonde.status), (true, Some(200)));
     assert_eq!(sonde.regtoken, Some(json!({ "regtoken": "masqué", "registered": 1 })));
 
     drop(simulee);
-    let sonde = rt.sonder(None).await.unwrap();
+    let sonde = rt.interroger(None).await.unwrap();
     assert!(!sonde.reachable && sonde.error.is_some());
 }

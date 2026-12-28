@@ -73,7 +73,7 @@ pub async fn index(
     Query(cible): Query<Cible>,
 ) -> laravel::Result<Response> {
     let id = match runtime.identifiant(cible.machine.as_deref()) {
-        Ok(id) => id.to_owned(),
+        Ok(id) => id,
         Err(refus) => return Ok(refuser(&refus)),
     };
     let releve = runtime.vue().machines.iter().find(|m| m.id == id).and_then(|m| Releve::de(&m.file));
@@ -137,7 +137,7 @@ async fn lire_nommes(
     portee: &str,
 ) -> laravel::Result<Response> {
     let id = match runtime.identifiant(machine) {
-        Ok(id) => id.to_owned(),
+        Ok(id) => id,
         Err(refus) => return Ok(refuser(&refus)),
     };
     let lus = task::spawn_blocking(move || Lus::charger(&base, &id)).await??;
