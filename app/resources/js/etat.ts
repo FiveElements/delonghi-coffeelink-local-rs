@@ -39,6 +39,10 @@ export interface File {
 export interface Tache {
     id: string;
     label: string;
+    /** 0 pour un arrêt. */
+    rang: number;
+    /** La boisson que cette tâche fait couler. */
+    preparation?: number;
     etat: 'attente' | 'encours' | 'faite' | 'interrompue' | 'echouee' | 'annulee';
     total: number;
     faits: number;
@@ -112,7 +116,8 @@ export async function appeler<T>(
     let reponse: Response;
     let rendu: unknown;
     try {
-        reponse = await fetch(`/api/${chemin}?machine=${encodeURIComponent(machine)}`, {
+        const suite = chemin.includes('?') ? '&' : '?';
+        reponse = await fetch(`/api/${chemin}${suite}machine=${encodeURIComponent(machine)}`, {
             ...options,
             ...(corps !== undefined && {
                 body: JSON.stringify(corps),

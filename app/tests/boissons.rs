@@ -5,6 +5,15 @@ use coffeelink_store::{Base, Propriete};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+/// Les tests disent ce qu'ils attendent du verrou, sans s'en remettre au réglage par défaut.
+fn commandes_refusees() -> Application {
+    app::testing::configure().with_env("COFFEELINK_COMMANDES", "false").create()
+}
+
+fn commandes_permises() -> Application {
+    app::testing::configure().with_env("COFFEELINK_COMMANDES", "true").create()
+}
+
 /// Range des propriétés telles que la machine les enverrait, prises aux vecteurs de référence.
 fn ranger(base: &Base, machine: &str, props: &[(&str, &str)]) {
     for (nom, valeur) in props {
@@ -60,7 +69,7 @@ async fn les_boissons_lues_se_rendent_avec_leurs_bornes(app: Application) {
     }
 }
 
-#[laravel::test]
+#[laravel::test(app = commandes_permises)]
 async fn une_commande_mal_formee_ne_part_jamais(app: Application) {
     remplir(&app).await;
     let preparer = |params: Value| json!({ "action": "dispense", "beverageId": 1, "profileId": 1, "params": params });
@@ -93,7 +102,7 @@ async fn une_commande_mal_formee_ne_part_jamais(app: Application) {
     app.post("/api/command").json(json!({ "action": "dispense", "recipeId": "aucune" })).await.assert_status(404);
 }
 
-#[laravel::test]
+#[laravel::test(app = commandes_refusees)]
 async fn en_lecture_seule_aucune_commande_n_est_acceptee(app: Application) {
     remplir(&app).await;
     for corps in [
