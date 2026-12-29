@@ -27,3 +27,12 @@ await_holding_lock = "deny"
 dbg_macro = "warn"
 todo = "warn"
 unwrap_used = "warn"
+
+# Les fichiers et les lignes suffisent aux traces d'erreur ; l'information complète, dépendances
+# comprises, faisait l'essentiel du temps d'édition de liens et de la taille de `target`. Pour un
+# débogueur : `CARGO_PROFILE_DEV_DEBUG=full cargo build`.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

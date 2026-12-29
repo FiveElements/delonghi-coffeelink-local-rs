@@ -6,9 +6,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+# Les tests HTTP tiennent dans un seul exécutable : voir `tests/tout.rs`.
+autotests = false
 
 [lib]
 name = "app"
+
+[[test]]
+name = "tout"
+path = "tests/tout.rs"
 
 # Version exacte : le framework est en bêta et casse son API à chaque version mineure.
 [dependencies]
