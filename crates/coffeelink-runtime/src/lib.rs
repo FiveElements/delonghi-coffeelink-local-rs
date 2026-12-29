@@ -133,6 +133,10 @@ impl Runtime {
         Ok(adresse)
     }
 
+    pub fn port_ouvert(&self) -> bool {
+        self.port().port != 0
+    }
+
     /// S'annonce à une machine et demande son état pendant [`DUREE_ECOUTE`].
     ///
     /// # Errors

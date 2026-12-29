@@ -21,6 +21,7 @@ pub mod mcp;
 pub mod profils;
 pub mod recettes;
 pub mod reglages;
+pub mod sante;
 pub mod statistiques;
 pub mod systeme;
 

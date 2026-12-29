@@ -28,6 +28,8 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
 - `src/enregistrement.rs` — range en base, dans son propre fil, ce que le runtime dépose.
 - `src/parc.rs` — machines de la base, réglages imposés par l'environnement ; `src/cloud.rs` — compte
   De'Longhi, pour la seule clé LAN.
+- `src/version.rs` — version et commit ; `src/http/handlers/sante.rs` — `/api/health`, lu par Docker : une machine
+  injoignable n'y rend jamais 503. La copie de la base avant mise à jour est dans `coffeelink-store` (`sauvegarde.rs`).
 - `src/http/` — handlers et middlewares ; `src/routes/` — `web.rs`, `api.rs`.
 - `resources/js/pages/` — pages Inertia ; `resources/js/etat.ts` — état reçu par SSE ;
   `resources/js/compteurs.ts` — compteurs relus dans la base ; `resources/js/boissons.ts` et
