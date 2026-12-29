@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 
-import { appeler, journalCommun, recaler, suivre, type Ligne, type Tache, type Vue } from './etat';
+import { appeler, dater, daterInitial, journalCommun, recaler, suivre, type Ligne, type Tache, type Vue } from './etat';
 
 const ligne = (id: number, at: number): Ligne => ({
     id,
@@ -56,6 +56,13 @@ test("une horloge décalée ne change ni la durée restante ni l'âge d'un évé
             expect(machine.file.attente[0]!.finiA).toBeNull();
         }
     }
+});
+
+test("un état ressorti de l'historique garde son âge", () => {
+    // Avant tout état reçu, celui de la page est supposé neuf.
+    expect(daterInitial(VUE, 1_600_000).machines[0]!.dernierContact).toBe(1_590_000);
+    dater(VUE, 1_000_500);
+    expect(1_600_500 - daterInitial(VUE, 1_600_500).machines[0]!.dernierContact!).toBe(610_000);
 });
 
 test("les journaux se fondent dans l'ordre et disent d'où vient chaque ligne", () => {
@@ -119,6 +126,22 @@ test('un flux refusé est rouvert, de plus en plus tard ; une simple coupure est
     expect(FauxFlux.ouverts).toHaveLength(3);
 });
 
+test("un état n'est confirmé que par le flux, sans alarme avant un délai", () => {
+    const brancher = vi.fn();
+    const arreter = suivre(vi.fn(), brancher);
+    const [flux] = FauxFlux.ouverts;
+    flux!.dispatchEvent(new Event('open'));
+    vi.advanceTimersByTime(2_000);
+    expect(brancher).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2_000);
+    expect(brancher).toHaveBeenLastCalledWith(false);
+    flux!.dispatchEvent(new MessageEvent('etat', { data: JSON.stringify(VUE) }));
+    expect(brancher).toHaveBeenLastCalledWith(true);
+    vi.advanceTimersByTime(60_000);
+    expect(brancher).toHaveBeenCalledTimes(2);
+    arreter();
+});
+
 test('un onglet masqué ferme son flux et le rouvre à son retour', () => {
     const arreter = suivre(vi.fn(), vi.fn());
     page.hidden = true;
@@ -136,6 +159,8 @@ test('un refus du serveur garde sa phrase, une panne en a une', async () => {
     repondre.mockResolvedValueOnce(Response.json({ error: 'port fermé' }, { status: 409 }));
     await expect(appeler('ecoute', 'm 1', { method: 'POST' })).rejects.toThrow('port fermé');
     expect(repondre).toHaveBeenLastCalledWith('/api/ecoute?machine=m%201', { method: 'POST' });
+    repondre.mockResolvedValueOnce(Response.json({ message: 'Trop de demandes' }, { status: 429 }));
+    await expect(appeler('stats', 'm1')).rejects.toThrow('Trop de demandes');
     repondre.mockResolvedValueOnce(new Response('<html>', { status: 502 }));
     await expect(appeler('stats', 'm1')).rejects.toThrow('Le serveur ne répond pas.');
 });

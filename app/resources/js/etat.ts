@@ -76,8 +76,7 @@ export interface Ligne extends Record<string, unknown> {
  *
  * Une tablette mal réglée jugerait sinon l'écoute déjà finie, ou un vieil état encore frais.
  */
-export function recaler(vue: Vue, ici: number): Vue {
-    const ecart = ici - vue.maintenant;
+export function recaler(vue: Vue, ici: number, ecart = ici - vue.maintenant): Vue {
     const local = (t: number | null) => (t === null ? null : t + ecart);
     const tache = (t: Tache) => ({
         ...t,
@@ -88,7 +87,7 @@ export function recaler(vue: Vue, ici: number): Vue {
     const journal = (lignes: Ligne[]) => lignes.map((l) => ({ ...l, at: l.at + ecart }));
     return {
         ...vue,
-        maintenant: ici,
+        maintenant: vue.maintenant + ecart,
         journal: journal(vue.journal),
         machines: vue.machines.map((m) => ({
             ...m,
@@ -106,6 +105,18 @@ export function recaler(vue: Vue, ici: number): Vue {
         })),
     };
 }
+
+/** L'avance de ce navigateur sur le serveur, apprise du dernier état arrivé. */
+let avance: number | undefined;
+
+/** Un état qui arrive à l'instant. */
+export function dater(vue: Vue, ici: number): Vue {
+    avance = ici - vue.maintenant;
+    return recaler(vue, ici);
+}
+
+/** L'état livré avec la page : un retour arrière le ressort de l'historique, il garde alors son âge. */
+export const daterInitial = (vue: Vue, ici: number): Vue => recaler(vue, ici, avance);
 
 /** Appelle l'API, pour une machine s'il y a lieu ; un refus devient une erreur, avec la phrase du serveur. */
 export async function appeler<T>(
@@ -131,7 +142,11 @@ export async function appeler<T>(
     }
     // Le serveur est le nôtre : sa réponse est crue sur parole, ici et dans `suivre` seulement.
     /* oxlint-disable typescript/no-unsafe-type-assertion */
-    if (!reponse.ok) throw new Error((rendu as { error?: string }).error ?? `Le serveur a refusé (${reponse.status}).`);
+    if (!reponse.ok) {
+        // `message` : les refus du framework, avant d'atteindre nos routes.
+        const refus = rendu as { error?: string; message?: string } | null;
+        throw new Error(refus?.error || refus?.message || `Le serveur a refusé (${reponse.status}).`);
+    }
     return rendu as T;
     /* oxlint-enable typescript/no-unsafe-type-assertion */
 }
@@ -152,6 +167,8 @@ export function journalCommun(vue: Vue): (Ligne & { qui: string })[] {
 
 const REPRISE_MIN = 1_000;
 const REPRISE_MAX = 30_000;
+/** Le serveur envoie l'état dès la connexion : passé ce délai, ce qui est affiché n'est pas confirmé. */
+const SILENCE_MAX = 3_000;
 
 /**
  * Suit le flux d'état ; rend de quoi l'arrêter.
@@ -162,10 +179,12 @@ const REPRISE_MAX = 30_000;
 export function suivre(recevoir: (vue: Vue) => void, brancher: (branche: boolean) => void): () => void {
     let flux: EventSource | null = null;
     let reprise: ReturnType<typeof setTimeout> | undefined;
+    let silence: ReturnType<typeof setTimeout> | undefined;
     let delai = REPRISE_MIN;
 
     function fermer() {
         clearTimeout(reprise);
+        clearTimeout(silence);
         flux?.close();
         flux = null;
     }
@@ -173,12 +192,14 @@ export function suivre(recevoir: (vue: Vue) => void, brancher: (branche: boolean
         fermer();
         const source = new EventSource('/api/events');
         flux = source;
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- voir `appeler`
-        source.addEventListener('etat', (e: MessageEvent<string>) => recevoir(JSON.parse(e.data) as Vue));
-        source.addEventListener('open', () => {
-            delai = REPRISE_MIN;
+        silence = setTimeout(() => brancher(false), SILENCE_MAX);
+        source.addEventListener('etat', (e: MessageEvent<string>) => {
+            clearTimeout(silence);
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- voir `appeler`
+            recevoir(JSON.parse(e.data) as Vue);
             brancher(true);
         });
+        source.addEventListener('open', () => (delai = REPRISE_MIN));
         source.addEventListener('error', () => {
             brancher(false);
             if (source.readyState !== EventSource.CLOSED) return;
@@ -202,9 +223,9 @@ export function suivre(recevoir: (vue: Vue) => void, brancher: (branche: boolean
 
 /** L'état poussé par le serveur, et si le flux est branché : un écran figé doit se dire figé. */
 export function useEtat(initial: Vue): { vue: Vue; branche: boolean; recevoir: (vue: Vue) => void } {
-    const [vue, setVue] = useState(() => recaler(initial, Date.now()));
+    const [vue, setVue] = useState(() => daterInitial(initial, Date.now()));
     const [branche, setBranche] = useState(true);
-    const recevoir = useCallback((v: Vue) => setVue(recaler(v, Date.now())), []);
+    const recevoir = useCallback((v: Vue) => setVue(dater(v, Date.now())), []);
     useEffect(() => suivre(recevoir, setBranche), [recevoir]);
     return { vue, branche, recevoir };
 }
