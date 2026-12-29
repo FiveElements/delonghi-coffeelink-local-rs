@@ -24,7 +24,7 @@ struct Texte {
     t: String,
 }
 
-fn texte(c: &mut SqliteConnection, requete: &str) -> Result<String> {
+pub(crate) fn texte(c: &mut SqliteConnection, requete: &str) -> Result<String> {
     Ok(diesel::sql_query(requete).get_result::<Texte>(c)?.t)
 }
 

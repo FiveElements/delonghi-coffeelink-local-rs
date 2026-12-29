@@ -34,6 +34,13 @@ jobs:
             echo "::error::étiquette $GITHUB_REF_NAME, mais Cargo.toml est en $attendue"
             exit 1
           fi
+          # Une préversion ne devient pas l'image proposée à l'installation.
+          case "$version" in *-*) ;; *)
+            if ! grep -q "image: .*:$version\$" docker-compose.yml; then
+              echo "::error::docker-compose.yml ne désigne pas l'image $version"
+              exit 1
+            fi ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace --locked
@@ -57,6 +64,7 @@ jobs:
           context: .
           load: true
           tags: coffeelink:release
+          build-args: COFFEELINK_COMMIT=${{ github.sha }}
           cache-from: type=gha
       - name: Essayer avant de publier
         run: bash scripts/essai-image.sh coffeelink:release
@@ -83,6 +91,7 @@ jobs:
           push: true
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.etiquettes.outputs.liste }}
+          build-args: COFFEELINK_COMMIT=${{ github.sha }}
           cache-from: type=gha
           labels: |
             org.opencontainers.image.title=De'Longhi LAN Server (Rust)

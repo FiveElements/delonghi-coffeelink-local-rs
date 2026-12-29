@@ -1,7 +1,8 @@
 //! Range dans la base ce que le runtime lit sur les machines.
 
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use coffeelink_runtime::protocole_grains::PROPRIETE_SYNC;
@@ -19,6 +20,7 @@ pub struct Enregistreur {
     depot: Sender<Donnee>,
     /// Pris par le fil à son lancement.
     lectures: Mutex<Option<Receiver<Donnee>>>,
+    fil: OnceLock<JoinHandle<()>>,
     atteint: Sender<()>,
     reperes: Mutex<Receiver<()>>,
 }
@@ -27,7 +29,8 @@ impl Enregistreur {
     pub fn new() -> Self {
         let (depot, lectures) = mpsc::channel();
         let (atteint, reperes) = mpsc::channel();
-        Self { depot, lectures: Mutex::new(Some(lectures)), atteint, reperes: Mutex::new(reperes) }
+        let (lectures, reperes) = (Mutex::new(Some(lectures)), Mutex::new(reperes));
+        Self { depot, lectures, fil: OnceLock::new(), atteint, reperes }
     }
 
     pub fn depot(&self) -> &Sender<Donnee> {
@@ -40,7 +43,7 @@ impl Enregistreur {
             return Ok(());
         };
         let atteint = self.atteint.clone();
-        std::thread::Builder::new().name("enregistrement".into()).spawn(move || {
+        let fil = std::thread::Builder::new().name("enregistrement".into()).spawn(move || {
             for donnee in lectures {
                 if donnee.machine == REPERE {
                     let _ = atteint.send(());
@@ -49,7 +52,14 @@ impl Enregistreur {
                 }
             }
         })?;
+        // Lancé une seule fois : `lectures` n'est prise qu'ici.
+        let _ = self.fil.set(fil);
         Ok(())
+    }
+
+    /// Faux si le fil n'est pas lancé, ou s'il est mort : plus rien ne serait enregistré.
+    pub fn est_vivant(&self) -> bool {
+        self.fil.get().is_some_and(|fil| !fil.is_finished())
     }
 
     /// Attend que tout ce qui est déjà déposé soit rangé. Rend faux passé ce délai. Bloquant.
@@ -220,6 +230,25 @@ mod tests {
         assert_eq!(lues, [(105, 7, 5), (3000, i64::from(u32::MAX), 5)]);
         assert_eq!(base.machine("m2").dsn().unwrap().as_deref(), Some("AC000W0TEST"));
         assert!(base.machine("m1").statistiques().unwrap().is_empty());
+    }
+
+    #[test]
+    fn un_fil_mort_se_voit() {
+        let enregistreur = Enregistreur::new();
+        assert!(!enregistreur.est_vivant(), "pas encore lancé");
+        enregistreur.lancer(|_| panic!("panne simulée")).unwrap();
+        assert!(enregistreur.est_vivant());
+        let donnee = Donnee { machine: "m1".into(), at: 1, contenu: Contenu::Dsn("AC000W0TEST".into()) };
+        enregistreur.depot().send(donnee).unwrap();
+        assert!(!enregistreur.vider(Duration::from_secs(10)));
+        // Le fil libère sa file un instant avant de finir.
+        for _ in 0..500 {
+            if !enregistreur.est_vivant() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("un fil mort passe pour vivant");
     }
 
     #[test]

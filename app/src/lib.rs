@@ -12,5 +12,6 @@ mod profils;
 mod reglages;
 pub mod routes;
 pub mod testing;
+mod version;
 
 pub use app::{configure, create};

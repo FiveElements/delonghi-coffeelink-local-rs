@@ -13,6 +13,7 @@ mod diagnostic;
 mod jetons;
 mod lecture;
 mod machine;
+mod sauvegarde;
 mod schema;
 
 use std::path::Path;
@@ -29,6 +30,7 @@ pub use diagnostic::Diagnostic;
 pub use jetons::Jeton;
 use lecture::analyser;
 pub use machine::{CleLan, Comptes, DonneesMachine, Image, Meta, Profil, Propriete, Recette, Statistique};
+pub use sauvegarde::sauvegarder_avant_mise_a_jour;
 use schema::{machines, settings};
 
 /// Le schéma que ce code sait lire et écrire.

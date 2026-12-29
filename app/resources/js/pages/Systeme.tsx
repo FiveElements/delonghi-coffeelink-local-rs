@@ -20,7 +20,14 @@ import { ChoixMachine } from '../ChoixMachine';
 import { appeler, libelleEtat, useEtat, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
 import { Refus } from '../Refus';
-import { hexa, nomsSaisis, type EtatSommes, type Systeme as Fiche } from '../systeme/donnees';
+import {
+    hexa,
+    libelleVersion,
+    nomsSaisis,
+    type EtatSommes,
+    type Serveur,
+    type Systeme as Fiche,
+} from '../systeme/donnees';
 import { Journal } from '../systeme/Journal';
 
 const ABSENT = 'Inconnu';
@@ -371,7 +378,7 @@ function Machine({ machine }: { machine: VueMachine }) {
     );
 }
 
-export default function Systeme({ vue: initiale }: { vue: Vue }) {
+export default function Systeme({ vue: initiale, serveur }: { vue: Vue; serveur: Serveur }) {
     const { vue, branche } = useEtat(initiale);
     const { machine, choisir } = useMachineChoisie(vue.machines);
 
@@ -381,6 +388,7 @@ export default function Systeme({ vue: initiale }: { vue: Vue }) {
             branche={branche}
             description="La fiche technique du serveur et de la machine. Rien ici n'agit sur la machine."
         >
+            <Text type="supporting">{libelleVersion(serveur)}</Text>
             <ChoixMachine machines={vue.machines} machine={machine} onChoisir={choisir} />
             {machine && <Machine key={machine.id} machine={machine} />}
             <Journal vue={vue} />

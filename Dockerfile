@@ -27,6 +27,8 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
 COPY app/ app/
+# Montré par la page Système. Sans lui (compilation à la main), la page ne donne que la version.
+ARG COFFEELINK_COMMIT=
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target,id=target-$TARGETARCH \
     cargo build --release --locked -p coffeelink --target "$(cat /cible)" \
@@ -47,6 +49,7 @@ COPY --from=serveur --chown=1000:1000 /vide/ /data/
 VOLUME /data
 USER 1000:1000
 EXPOSE 8000 3000
+# Pas /up : il répond tant que le processus vit, même quand la machine ne peut plus entrer.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /up HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
 CMD ["coffeelink"]

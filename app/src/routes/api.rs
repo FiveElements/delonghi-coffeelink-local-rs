@@ -2,8 +2,8 @@ use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    boissons, commande, ecoute, etat, grains, jetons, liaison, machines, profils, recettes, reglages, statistiques,
-    systeme,
+    boissons, commande, ecoute, etat, grains, jetons, liaison, machines, profils, recettes, reglages, sante,
+    statistiques, systeme,
 };
 
 pub fn routes(route: &mut Router) {
@@ -57,6 +57,7 @@ fn parc(route: &mut Router) {
 }
 
 fn systeme(route: &mut Router) {
+    route.get("/health", sante::show);
     route.get("/system", systeme::show);
     route.get("/ota", systeme::ota);
     route.get("/checksums", systeme::sommes);

@@ -58,12 +58,46 @@ MACHINE_SOURCE_IP=172.18.0.1
 Machines pour la première machine. Puis :
 
 ```sh
-docker compose up -d --build    # interface sur http://localhost:8000, réservée à ce poste
+docker compose up -d            # interface sur http://localhost:8000, réservée à ce poste
 docker compose logs -f
 docker compose down             # la base reste dans le volume delonghi-coffeelink-rs-data
 ```
 
-Le pare-feu de l'hôte doit laisser la machine joindre le port 3000.
+Le pare-feu de l'hôte doit laisser la machine joindre le port 3000. `docker compose build` remplace
+l'image publiée par une image construite ici.
+
+Le conteneur est « healthy » quand `/api/health` rend 200 : port des machines ouvert, base lisible,
+enregistrement en marche. Une machine éteinte ou absente n'y change rien. Sinon il rend 503 et dit
+lequel des trois manque ; `docker compose logs` donne la cause. Un port déjà pris est réessayé toutes
+les 5 secondes. `/up` dit seulement que le processus répond.
+
+### Mettre à jour, et revenir en arrière
+
+`docker-compose.yml` désigne une version numérotée : la changer (`git pull`, ou à la main), puis
+`docker compose pull && docker compose up -d`. La page Système dit quelle version tourne.
+
+Au premier démarrage d'une autre version, la base est copiée dans `sauvegardes/`, à côté d'elle et donc
+dans le même volume : `lan-server-<date UTC>-v<version précédente>.db`, ou `-inconnue.db` si rien ne dit
+laquelle a servi. Les cinq dernières copies sont gardées. Une copie impossible est écrite en erreur dans
+le journal, sans empêcher le démarrage. Ces copies contiennent les clés LAN, et ne protègent pas de la
+perte du volume.
+
+Pour restaurer, serveur arrêté :
+
+```sh
+docker compose stop
+docker compose run --rm --no-deps coffeelink ls -l /data/sauvegardes
+docker compose run --rm --no-deps coffeelink bash -ec '
+  copie=/data/sauvegardes/<copie choisie>.db
+  test -f "$copie"
+  ecartee=/data/ecartee-$(date +%Y%m%d-%H%M%S)
+  mkdir "$ecartee" && mv /data/lan-server.db* "$ecartee"/
+  cp -p "$copie" /data/lan-server.db'
+```
+
+L'ancienne base est écartée avec ses fichiers `-wal` et `-shm` : laissés en place, ils abîmeraient la base
+restaurée. Remettre ensuite dans `docker-compose.yml` la version que porte le nom de la copie, puis
+`docker compose up -d`. Sans Docker, faire de même dans le dossier de la base (`app/data` par défaut).
 
 ### Brancher un assistant (MCP)
 
@@ -90,13 +124,13 @@ ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à
 
 - **CI** (`.github/workflows/ci.yml`) : format, clippy et tests Rust, contrôles et build de l'interface, puis
   image Docker démarrée et interrogée (`scripts/essai-image.sh`). Depuis `main`, l'image essayée est publiée
-  sous `ghcr.io/fiveelements/delonghi-coffeelink-local-rs:edge`.
+  sous `ghcr.io/fiveelements/delonghi-coffeelink-local-rs:edge` et `:sha-<commit court>`.
 - **Dependabot** (`dependabot-fusion.yml`) : une PR dont toute la CI est verte, à jour avec `main`, est
   fusionnée d'office, versions majeures comprises. Une PR rouge attend quelqu'un.
-- **Release** (`release.yml`) : mettre `version` à jour dans `Cargo.toml`, puis
+- **Release** (`release.yml`) : mettre à jour `version` dans `Cargo.toml` et l'image de `docker-compose.yml`, puis
   `git tag -a v0.2.0 -m "…" && git push origin v0.2.0`. L'image amd64 + arm64 est publiée sous
   `0.2.0`, `0.2` et `latest`, avec une release GitHub. Une étiquette qui ne porte pas la version de
-  `Cargo.toml` est refusée.
+  `Cargo.toml`, ou que `docker-compose.yml` ne désigne pas, est refusée.
 
 Tant que le paquet n'est pas rendu public sur GitHub, tirer l'image demande `docker login ghcr.io` avec un
 jeton `read:packages`.
@@ -123,7 +157,7 @@ d'écoute, séparé de celui de l'interface.
 
 Comme la version Node.js, l'interface n'a pas d'authentification : ne pas l'exposer sur Internet. Seul
 `/mcp` exige un jeton, que l'interface permet à tout le réseau local de créer.
-Le fichier `app/.env` et la base contiennent les clés LAN : les traiter comme des fichiers de mots de passe.
+Le fichier `app/.env`, la base et ses sauvegardes contiennent les clés LAN : les traiter comme des fichiers de mots de passe.
 
 ## Licence
 
