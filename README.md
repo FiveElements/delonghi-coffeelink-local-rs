@@ -40,6 +40,11 @@ mot de passe n'est jamais enregistré. La mémorisation de la session du compte 
 
 La récupération de la clé n'a été essayée que contre de faux services.
 
+### Sans machine
+
+`npm run simulateur`, dans `app/`, démarre le serveur face à une machine simulée, sur http://127.0.0.1:8300.
+Rien ne sort de ce poste ; la base reste en mémoire.
+
 ### Avec Docker
 
 Créer `.env.docker` à la racine (jamais commité : c'est un secret) :
@@ -122,7 +127,8 @@ ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à
 
 ## Intégration continue et releases
 
-- **CI** (`.github/workflows/ci.yml`) : format, clippy et tests Rust, contrôles et build de l'interface, puis
+- **CI** (`.github/workflows/ci.yml`) : format, clippy et tests Rust, contrôles et build de l'interface
+  (`scripts/verifier.sh`, à lancer aussi avant de pousser), puis
   image Docker démarrée et interrogée (`scripts/essai-image.sh`). Depuis `main`, l'image essayée est publiée
   sous `ghcr.io/fiveelements/delonghi-coffeelink-local-rs:edge` et `:sha-<commit court>`.
 - **Dependabot** (`dependabot-fusion.yml`) : une PR dont toute la CI est verte, à jour avec `main`, est

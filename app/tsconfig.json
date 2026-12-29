@@ -5,6 +5,7 @@
         "moduleResolution": "bundler",
         "jsx": "react-jsx",
         "noEmit": true,
+        "allowImportingTsExtensions": true,
         "skipLibCheck": true,
         "types": ["vite/client", "node"],
         "paths": {
@@ -27,5 +28,11 @@
         "noUnusedParameters": true,
         "verbatimModuleSyntax": true
     },
-    "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "resources/theme/*.ts", "vite.config.ts"]
+    "include": [
+        "essais/*.ts",
+        "resources/js/**/*.ts",
+        "resources/js/**/*.tsx",
+        "resources/theme/*.ts",
+        "vite.config.ts"
+    ]
 }

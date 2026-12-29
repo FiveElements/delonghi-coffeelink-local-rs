@@ -39,6 +39,17 @@ export default defineConfig({
                 files: ['**/*.test.ts'],
                 rules: { 'typescript/no-non-null-assertion': 'off', 'typescript/no-unsafe-type-assertion': 'off' },
             },
+            {
+                // Un scénario suit un ordre, dit où il en est, et connaît ce qu'il lit.
+                files: ['essais/**'],
+                rules: {
+                    'eslint/no-await-in-loop': 'off',
+                    'eslint/no-console': 'off',
+                    'oxc/no-map-spread': 'off',
+                    'typescript/no-unnecessary-type-parameters': 'off',
+                    'typescript/no-unsafe-type-assertion': 'off',
+                },
+            },
         ],
     },
     fmt: {
