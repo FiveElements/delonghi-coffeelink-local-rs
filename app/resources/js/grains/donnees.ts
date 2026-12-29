@@ -86,6 +86,10 @@ export const brouillonDe = ({ name, grinder, temperature, aroma, roast }: Grain 
     roast,
 });
 
+/** La photo envoyée est enregistrée : seule une autre, choisie entre-temps, reste à envoyer. */
+export const sansPhoto = (brouillon: Brouillon, envoyee: Brouillon['image']): Brouillon =>
+    brouillon.image === envoyee ? { ...brouillon, image: undefined } : brouillon;
+
 /** Vrai si enregistrer ce brouillon changerait la fiche. */
 export function differe(brouillon: Brouillon, fiche: Fiche): boolean {
     const connu = brouillonDe(fiche);
@@ -103,7 +107,9 @@ export function adressePhoto(machine: string, objet: Grain | Fiche): string | nu
     return `/api/${route}/image?${cible}&v=${objet.imageAt}&machine=${encodeURIComponent(machine)}`;
 }
 
-const estDeGrains = (t: Tache) => /grains|du profil/.test(t.label);
+/** Les libellés de `crates/coffeelink-runtime/src/grains.rs`. D'autres tâches parlent aussi d'un profil. */
+const DE_GRAINS = /^(Balayage des grains |(Lecture|Choix|Écriture|Suppression|Vérification) du profil \d+$)/;
+const estDeGrains = (t: Tache) => DE_GRAINS.test(t.label);
 
 /** Ce que la machine fait pour cette page, et son dernier échec s'il n'a pas été suivi d'un succès. */
 export function suivreFile(file: File): { enCours: Tache | null; echec: Tache | null } {

@@ -11,12 +11,13 @@ import { deplacer, favorites, nomFavorite, nomProfil, type Profil } from '../pro
 interface Props {
     profil: Profil;
     interdit: string | null;
+    erreur: string | null;
     onFermer: () => void;
     onEcrire: (ids: number[]) => void;
 }
 
 /** L'ordre des boissons sur l'écran de la machine. Rien ne part avant « Écrire ». */
-export function Ordre({ profil, interdit, onFermer, onEcrire }: Props) {
+export function Ordre({ profil, interdit, erreur, onFermer, onEcrire }: Props) {
     const lu = favorites(profil);
     const [ordre, setOrdre] = useState(lu);
     const inchange = ordre.every((f, i) => f.id === lu[i]?.id);
@@ -25,7 +26,7 @@ export function Ordre({ profil, interdit, onFermer, onEcrire }: Props) {
         <Fenetre
             titre="Ordre des boissons"
             sousTitre={nomProfil(profil)}
-            erreur={null}
+            erreur={erreur}
             onFermer={onFermer}
             actions={
                 <>

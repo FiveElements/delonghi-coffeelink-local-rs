@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 
 import type { File, Tache } from '../etat';
-import { adressePhoto, brouillonDe, differe, suivreFile, zone, type Fiche, type Grain } from './donnees';
+import { adressePhoto, brouillonDe, differe, sansPhoto, suivreFile, zone, type Fiche, type Grain } from './donnees';
 
 const fiche: Fiche = { id: 'b1', name: 'A', grinder: 4, temperature: 3, aroma: 2, roast: null, at: 1, imageAt: 7 };
 
@@ -31,6 +31,12 @@ test('un brouillon intact ne diffère pas, une photo retirée si', () => {
     expect(differe({ ...b, image: null }, fiche)).toBe(true);
 });
 
+test('une photo enregistrée ne reste à envoyer que si elle a changé entre-temps', () => {
+    const b = { ...brouillonDe(fiche), aroma: 3, image: 'a' };
+    expect(sansPhoto(b, 'a')).toEqual({ ...b, image: undefined });
+    expect(sansPhoto(b, 'b')).toBe(b);
+});
+
 test("l'adresse d'une photo désigne la machine et la version", () => {
     expect(adressePhoto('m2', fiche)).toBe('/api/beanpresets/image?id=b1&v=7&machine=m2');
     const { id: _, ...reste } = fiche;
@@ -45,6 +51,7 @@ test("un échec ne se montre plus dès qu'une autre demande est partie", () => {
     const rate = tache('Écriture du profil 2', 'echouee');
     expect(suivreFile(file(null, tache('Lecture des compteurs', 'faite'), rate)).echec).toBe(rate);
     expect(suivreFile(file(null, tache('Balayage des grains 0–5', 'faite'), rate)).echec).toBeNull();
+    expect(suivreFile(file(null, tache("Ordre d'affichage du profil 2", 'faite'), rate)).echec).toBe(rate);
     const enCours = tache('Vérification du profil 2', 'encours');
     expect(suivreFile(file(enCours, rate))).toEqual({ enCours, echec: null });
 });

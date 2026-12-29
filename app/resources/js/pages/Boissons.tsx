@@ -12,7 +12,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Coffee, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { memo, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
     bornes,
@@ -32,22 +32,13 @@ import {
 } from '../boissons';
 import { Carte } from '../boissons/Carte';
 import { Editeur } from '../boissons/Editeur';
-import { Suivi } from '../boissons/Suivi';
+import { Arret, Suivi } from '../boissons/Suivi';
 import { Cadre } from '../Cadre';
 import { ChoixMachine } from '../ChoixMachine';
 import { confirmationRequise, type Geste } from '../confirmations';
 import { appeler, useEtat, useMaintenant, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
-
-/** Le suivi et son arrêt restent sous les yeux quand on parcourt les boissons. */
-const EN_VUE: CSSProperties = {
-    position: 'sticky',
-    insetBlockStart: 0,
-    zIndex: 1,
-    // Déborde un peu : rien de ce qui défile ne dépasse sur les côtés.
-    marginInline: 'calc(var(--spacing-1) * -1)',
-    background: 'var(--color-background-surface)',
-};
+import { EN_VUE } from '../Refus';
 
 /** Deux cartes de front sur un téléphone, cinq au plus : le dessin doit rester grand. */
 const COLONNES = { minWidth: 148, max: 5 };
@@ -62,6 +53,25 @@ const ATTENTE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const ANTI_REBOND = 1500;
 
 const AVERTISSEMENT = "Vérifier qu'une tasse est en place : la boisson coule dès que la machine reçoit la commande.";
+
+/** Une fonction d'identité stable, qui appelle toujours la dernière version : sans elle, `memo` ne sert à rien. */
+function useStable<A extends unknown[]>(geste: (...args: A) => void) {
+    const derniere = useRef(geste);
+    useEffect(() => {
+        derniere.current = geste;
+    });
+    return useCallback((...args: A) => derniere.current(...args), []);
+}
+
+function Attente({ label }: { label: string }) {
+    return (
+        <Grid columns={COLONNES} gap={3} role="status" aria-label={label}>
+            {ATTENTE.map((i) => (
+                <Skeleton key={i} index={i} height={HAUTEUR_CARTE} radius={4} />
+            ))}
+        </Grid>
+    );
+}
 
 interface Demande {
     titre: string;
@@ -118,7 +128,9 @@ const LesBoissons = memo(function LesBoissons({ catalogue, blocage, onPreparer, 
 });
 
 interface PropsRecettes {
-    recettes: Recette[];
+    /** `null` tant qu'elles n'ont pas été lues. */
+    recettes: Recette[] | null;
+    illisible: boolean;
     catalogue: Catalogue;
     blocage: string | null;
     onPreparer: (r: Recette) => void;
@@ -127,7 +139,7 @@ interface PropsRecettes {
 }
 
 const MesRecettes = memo(function MesRecettes(props: PropsRecettes) {
-    const { recettes, catalogue, blocage, onPreparer, onModifier, onSupprimer } = props;
+    const { recettes, illisible, catalogue, blocage, onPreparer, onModifier, onSupprimer } = props;
     const reglables = catalogue.beverages.filter((b) => bornes(b).length);
     return (
         <VStack gap={4}>
@@ -143,7 +155,15 @@ const MesRecettes = memo(function MesRecettes(props: PropsRecettes) {
                 }}
                 width="100%"
             />
-            {recettes.length === 0 && (
+            {!recettes && !illisible && <Attente label="Chargement des recettes" />}
+            {!recettes && illisible && (
+                <EmptyState
+                    icon={<Icon icon={Coffee} size="lg" />}
+                    title="Recettes non lues"
+                    description="Le serveur ne les a pas données. Recharger la page pour réessayer."
+                />
+            )}
+            {recettes?.length === 0 && (
                 <EmptyState
                     icon={<Icon icon={Coffee} size="lg" />}
                     title="Aucune recette"
@@ -151,7 +171,7 @@ const MesRecettes = memo(function MesRecettes(props: PropsRecettes) {
                 />
             )}
             <Grid columns={COLONNES} gap={3}>
-                {recettes.map((r) => (
+                {recettes?.map((r) => (
                     <Carte
                         key={r.recipe.id}
                         nom={r.recipe.name || 'Sans nom'}
@@ -218,16 +238,20 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
     const lecture = machine.file.encours?.rang === 2 ? machine.file.encours : null;
     const boissonSuivie = catalogue.donnees?.beverages.find((b) => b.id === suivi.boisson);
 
-    /** Un refus s'affiche sur la page ; rend vrai si la demande est acceptée. */
+    /** Le refus d'un geste ne suit pas d'une fenêtre à l'autre. */
+    const editer = useCallback((e: Edition | null) => {
+        setEchec(null);
+        setEdition(e);
+    }, []);
+
+    /** Un refus s'affiche dans l'éditeur s'il est ouvert, sinon sur la page. */
     async function agir(action: () => Promise<unknown>) {
         setEnvoi(true);
         setEchec(null);
         try {
             await action();
-            return true;
         } catch (e) {
             setEchec(raison(e));
-            return false;
         } finally {
             setEnvoi(false);
         }
@@ -254,12 +278,15 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
         void confirmer(d).finally(() => setTimeout(() => (envoiDirect.current = false), ANTI_REBOND));
     }
 
-    function demanderPreparation(nom: string, detail: string, corps: object) {
+    function demanderPreparation(nom: string, detail: string, envoyer: () => Promise<unknown>) {
         demanderSauf('dispense', {
             titre: `Préparer « ${nom} » ?`,
             description: `${detail} ${AVERTISSEMENT}`,
             action: 'Préparer',
-            confirmer: () => poster('command', { action: 'dispense', ...corps }),
+            confirmer: async () => {
+                await envoyer();
+                setEdition(null);
+            },
         });
     }
 
@@ -268,21 +295,32 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
         const params = choisis ?? direct.reglages;
         const source = choisis ? "Réglages de l'éditeur." : direct.source;
         const resume = params.length ? `${resumer(b, params)}. ` : '';
-        demanderPreparation(b.label, `${profil.nom}. ${resume}${source}`, {
-            beverageId: b.id,
-            profileId: edition?.recette?.profileId ?? profil.id,
-            params,
-        });
+        const corps = { beverageId: b.id, profileId: edition?.recette?.profileId ?? profil.id, params };
+        demanderPreparation(b.label, `${profil.nom}. ${resume}${source}`, () =>
+            poster('command', { action: 'dispense', ...corps }),
+        );
     }
 
     function preparerRecette({ recipe, beverage }: Recette) {
         if (!beverage) return;
-        demanderPreparation(recipe.name, `${beverage.label}, ${resumer(beverage, recipe.params)}.`, {
-            recipeId: recipe.id,
+        const { id: recipeId, updatedAt: recipeUpdatedAt } = recipe;
+        demanderPreparation(recipe.name, `${beverage.label}, ${resumer(beverage, recipe.params)}.`, async () => {
+            try {
+                await poster('command', { action: 'dispense', recipeId, recipeUpdatedAt });
+            } catch (e) {
+                // Elle a pu changer sur un autre écran : montrer celle qui partirait maintenant.
+                recettes.relire();
+                throw e;
+            }
         });
     }
 
     function arreter() {
+        const arret = () => poster('command', { action: 'stop', beverageId: suivi.boisson ?? 1, profileId: profil.id });
+        if (suivi.arretDemande || suivi.arretManque) {
+            void agir(arret);
+            return;
+        }
         setDemande({
             titre: 'Arrêter la préparation en cours ?',
             description:
@@ -291,8 +329,7 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
                     : "La machine s'arrête dès qu'elle reçoit la commande.",
             action: 'Arrêter',
             danger: true,
-            confirmer: () =>
-                poster('command', { action: 'stop', beverageId: suivi.boisson ?? 1, profileId: profil.id }),
+            confirmer: arret,
         });
     }
 
@@ -336,22 +373,24 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
                 },
             }),
         );
-        setEdition(null);
+        editer(null);
         setOnglet('recettes');
     }
 
     async function confirmer(d: Demande) {
-        const acceptee = await agir(d.confirmer);
+        await agir(d.confirmer);
         setDemande(null);
-        if (acceptee) setEdition(null);
     }
 
-    const erreurs = [echec, catalogue.erreur ?? profils.erreur ?? recettes.erreur].filter((e) => e !== null);
+    const onPreparer = useStable(preparer);
+    const onPreparerRecette = useStable(preparerRecette);
+    const onSupprimer = useStable(supprimer);
+    const illisible = catalogue.erreur ?? profils.erreur ?? recettes.erreur;
     const nomProfil = (id: number) => proposes.find((p) => p.id === id)?.nom ?? `Profil ${id}`;
 
     return (
         <VStack gap={6}>
-            <VStack style={EN_VUE} paddingInline={1} paddingBlock={2}>
+            <VStack style={EN_VUE} gap={3} paddingInline={1} paddingBlock={2}>
                 <Suivi
                     machine={machine}
                     suivi={suivi}
@@ -362,11 +401,12 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
                     onAlimenter={alimenter}
                     onLireEtat={() => void agir(() => poster('ecoute'))}
                 />
+                {echec && !edition && (
+                    <Banner role="alert" status="error" title="Demande refusée" description={echec} isDismissable />
+                )}
             </VStack>
             {machine.probleme && <Banner status="warning" title="Machine injoignable" description={machine.probleme} />}
-            {erreurs.map((e) => (
-                <Banner key={e} status="error" title="Demande refusée" description={e} />
-            ))}
+            {illisible && <Banner status="error" title="Lecture impossible" description={illisible} />}
             {catalogue.donnees?.model.fallback && (
                 <Banner
                     status="info"
@@ -407,29 +447,24 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
                 <Tab value="boissons" label="Boissons" />
                 <Tab value="recettes" label="Mes recettes" />
             </TabList>
-            {!catalogue.donnees && !catalogue.erreur && (
-                <Grid columns={COLONNES} gap={3} role="status" aria-label="Chargement des boissons">
-                    {ATTENTE.map((i) => (
-                        <Skeleton key={i} index={i} height={HAUTEUR_CARTE} radius={4} />
-                    ))}
-                </Grid>
-            )}
+            {!catalogue.donnees && !catalogue.erreur && <Attente label="Chargement des boissons" />}
             {catalogue.donnees && onglet === 'boissons' && (
                 <LesBoissons
                     catalogue={catalogue.donnees}
                     blocage={blocage}
-                    onPreparer={preparer}
-                    onRegler={setEdition}
+                    onPreparer={onPreparer}
+                    onRegler={editer}
                 />
             )}
             {catalogue.donnees && onglet === 'recettes' && (
                 <MesRecettes
-                    recettes={recettes.donnees?.recipes ?? []}
+                    recettes={recettes.donnees?.recipes ?? null}
+                    illisible={recettes.erreur !== null}
                     catalogue={catalogue.donnees}
                     blocage={blocage}
-                    onPreparer={preparerRecette}
-                    onModifier={setEdition}
-                    onSupprimer={supprimer}
+                    onPreparer={onPreparerRecette}
+                    onModifier={editer}
+                    onSupprimer={onSupprimer}
                 />
             )}
             {edition && (
@@ -440,16 +475,19 @@ function Machine({ machine, commandes }: { machine: VueMachine; commandes: boole
                     nomRecette={edition.recette?.name}
                     profil={nomProfil(edition.recette?.profileId ?? profil.id)}
                     blocage={blocage}
-                    onFermer={() => setEdition(null)}
+                    refus={echec}
+                    onFermer={() => editer(null)}
                     onPreparer={(reglages) => preparer(edition.boisson, reglages)}
                     onEnregistrer={(nom, reglages) => enregistrer(edition, nom, reglages)}
-                    onArreter={suivi.enCours && !interdit ? arreter : null}
+                    arret={
+                        suivi.arretUtile && !interdit && <Arret suivi={suivi} interdit={interdit} onArreter={arreter} />
+                    }
                 />
             )}
             {demande && (
                 <AlertDialog
                     isOpen
-                    onOpenChange={(ouvert) => !ouvert && setDemande(null)}
+                    onOpenChange={(ouvert) => !ouvert && !envoi && setDemande(null)}
                     title={demande.titre}
                     description={demande.description}
                     cancelLabel="Annuler"

@@ -12,7 +12,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { Power, RefreshCw, Square } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
-import type { Suivi as EtatSuivi } from '../boissons';
+import { direMotif, type Suivi as EtatSuivi } from '../boissons';
 import { AGE_PERIME, libelleAlarme, libelleEtape, libelleEtat, type Monitor, type VueMachine } from '../etat';
 import { Vitrine } from './Vitrine';
 
@@ -83,6 +83,43 @@ function EnCours({ progression, nom, boisson }: { progression: Monitor | null; n
     );
 }
 
+interface PropsArret {
+    suivi: EtatSuivi;
+    interdit: string | null;
+    onArreter: () => void;
+}
+
+/** L'arrêt, toujours redemandable : une demande déjà partie ne prouve pas que la machine s'arrête. */
+export function Arret({ suivi: { arretDemande, arretManque }, interdit, onArreter }: PropsArret) {
+    return (
+        <VStack gap={3}>
+            {arretManque && (
+                <Banner
+                    role="alert"
+                    status="error"
+                    title={arretManque.etat === 'annulee' ? "L'arrêt n'est pas parti" : "L'arrêt n'est pas confirmé"}
+                    description={`Si la boisson coule encore, l'arrêter avec le bouton de la machine.${direMotif(arretManque)}`}
+                />
+            )}
+            {arretDemande && (
+                <Text role="status" color="secondary">
+                    Arrêt demandé, pas encore confirmé par la machine.
+                </Text>
+            )}
+            <Button
+                label={arretDemande || arretManque ? 'Arrêter encore' : 'Arrêter la préparation'}
+                variant="arret"
+                icon={<Icon icon={Square} fill="currentColor" />}
+                size="lg"
+                width="100%"
+                isDisabled={interdit !== null}
+                tooltip={interdit ?? undefined}
+                onClick={onArreter}
+            />
+        </VStack>
+    );
+}
+
 interface Props {
     machine: VueMachine;
     suivi: EtatSuivi;
@@ -102,21 +139,12 @@ export function Suivi({ machine, suivi, maintenant, nom, interdit, onArreter, on
     const perime = !monitor || maintenant - monitor.at > AGE_PERIME;
     // Une commande attend la fin de la précédente, parfois de longues secondes.
     const demandee = machine.file.attente.some((t) => t.rang === 1 && t.faits < t.total);
-    const { boisson, progression, enCours, arretDemande, manquee } = suivi;
+    const { boisson, progression, enCours, arretUtile, manquee } = suivi;
+    const arret = <Arret suivi={suivi} interdit={interdit} onArreter={onArreter} />;
     const contenu = enCours ? (
         <VStack gap={3}>
             <EnCours progression={progression} nom={nom ?? 'Préparation'} boisson={boisson} />
-            <Button
-                label={arretDemande ? 'Arrêt demandé' : 'Arrêter la préparation'}
-                variant="arret"
-                icon={<Icon icon={Square} fill="currentColor" />}
-                size="lg"
-                width="100%"
-                isLoading={arretDemande}
-                isDisabled={interdit !== null}
-                tooltip={interdit ?? undefined}
-                onClick={onArreter}
-            />
+            {arret}
         </VStack>
     ) : (
         <HStack gap={4} vAlign="center">
@@ -153,14 +181,15 @@ export function Suivi({ machine, suivi, maintenant, nom, interdit, onArreter, on
             {manquee && !enCours && (
                 <Banner
                     status="warning"
-                    title={`${manquee.label} : ${manquee.etat === 'annulee' ? 'annulée' : 'sans nouvelles de la machine'}`}
+                    title={`${manquee.label} : ${manquee.etat === 'annulee' ? 'annulée' : 'issue inconnue'}`}
                     description={
                         manquee.etat === 'annulee'
                             ? manquee.motif
-                            : 'La commande a pu lui parvenir : regarder la machine avant de recommencer.'
+                            : `La commande a pu lui parvenir : regarder la machine avant de recommencer.${direMotif(manquee)}`
                     }
                 />
             )}
+            {arretUtile && !enCours && arret}
         </VStack>
     );
 }

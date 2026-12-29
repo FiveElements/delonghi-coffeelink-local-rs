@@ -1,5 +1,4 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
-import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -17,6 +16,7 @@ import { useMemo, useState } from 'react';
 
 import { TELEPHONE } from '../Cadre';
 import { appeler, journalCommun, raison, type Ligne, type Vue } from '../etat';
+import { Refus } from '../Refus';
 import { filtrer, type Sens } from './donnees';
 
 const SENS = { entrant: 'Reçu', sortant: 'Envoyé', systeme: 'Serveur' } as const;
@@ -103,7 +103,7 @@ export function Journal({ vue }: { vue: Vue }) {
                     onClick={() => setConfirme(true)}
                 />
             </HStack>
-            {echec && <Banner status="error" title="Journal non vidé" description={echec} />}
+            <Refus titre="Journal non vidé" raison={echec} />
             <HStack gap={3} vAlign="end" wrap="wrap">
                 <Selector
                     label="Sens"
@@ -142,7 +142,7 @@ export function Journal({ vue }: { vue: Vue }) {
             {confirme && (
                 <AlertDialog
                     isOpen
-                    onOpenChange={(ouvert) => !ouvert && setConfirme(false)}
+                    onOpenChange={(ouvert) => !ouvert && !envoi && setConfirme(false)}
                     title="Vider le journal ?"
                     description={`${lignes.length} ligne(s) seront effacées du serveur, pour tous les écrans ouverts. Rien n'est envoyé à la machine.`}
                     cancelLabel="Annuler"

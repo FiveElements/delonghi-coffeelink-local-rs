@@ -27,6 +27,7 @@ import {
     brouillonDe,
     decrire,
     nomGrain,
+    sansPhoto,
     suivreFile,
     useGrains,
     type Brouillon,
@@ -36,6 +37,7 @@ import {
     type Reglages,
 } from '../grains/donnees';
 import { EditionFiche, EditionProfil } from '../grains/Edition';
+import { Refus } from '../Refus';
 
 /** Les emplacements que la machine laisse écrire. */
 const EMPLACEMENTS = [1, 2, 3, 4, 5];
@@ -76,6 +78,7 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
 
     function ouvrir(suivante: Fenetre | null) {
         setErreur(null);
+        setMessage(null);
         setFenetre(suivante);
     }
     function reussir(texte: string) {
@@ -168,12 +171,15 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
             machine: machine.id,
             bornes: tableau.bounds,
             erreur,
+            message,
             blocage,
             onFermer: () => ouvrir(null),
         };
         switch (fenetre.type) {
             case 'profil': {
-                const { grain, brouillon } = fenetre;
+                const { brouillon } = fenetre;
+                // Relu après l'enregistrement du visuel, qui laisse la fenêtre ouverte.
+                const grain = tableau.beans.find((b) => b.index === fenetre.grain.index) ?? fenetre.grain;
                 const { roast, image } = brouillon;
                 return (
                     <EditionProfil
@@ -188,7 +194,12 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
                         onVisuel={() =>
                             tenter(async () => {
                                 await appeler('beans/visual', machine.id, POST({ index: grain.index, roast, image }));
-                                reussir(`Le visuel du profil ${grain.index} est enregistré sur ce serveur.`);
+                                // Les réglages, eux, ne sont pas écrits : la saisie reste ouverte.
+                                setFenetre((f) =>
+                                    f?.type === 'profil' ? { ...f, brouillon: sansPhoto(f.brouillon, image) } : f,
+                                );
+                                setMessage(`Le visuel du profil ${grain.index} est enregistré sur ce serveur.`);
+                                relire();
                             })
                         }
                     />
@@ -254,8 +265,8 @@ function Grains({ machine, commandes }: { machine: VueMachine; commandes: boolea
                 />
             )}
             {illisible && <Banner status="error" title="Profils indisponibles" description={illisible} />}
-            {erreur && !fenetre && <Banner status="error" title="Action refusée" description={erreur} />}
-            {message && <Banner status="info" title={message} />}
+            {!fenetre && <Refus titre="Action refusée" raison={erreur} />}
+            {message && !fenetre && <Banner status="info" title={message} />}
             {suivi.echec && (
                 <Banner status="warning" title={`${suivi.echec.label} : échec`} description={suivi.echec.motif} />
             )}

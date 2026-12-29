@@ -34,6 +34,7 @@ import {
 import { Nommage, type Nomme } from '../profils/Nommage';
 import { Ordre } from '../profils/Ordre';
 import { Transfert } from '../profils/Transfert';
+import { Refus } from '../Refus';
 
 const PERSISTANT = "L'écriture reste dans la machine. Elle est relue ensuite : ce qui s'affiche alors vient d'elle.";
 const SANS_DESSIN =
@@ -72,6 +73,11 @@ function ReglagesDeBoisson({ machine, profils, interdit, actions }: PropsBoisson
     const profil = profils.find((p) => p.id === numero) ?? { id: numero, name: null };
     const reglables = catalogue.donnees?.beverages.filter((b) => bornes(b).length) ?? [];
 
+    function editer(boisson: Boisson | null) {
+        actions.oublierRefus();
+        setEdition(boisson);
+    }
+
     function ecrire(boisson: Boisson, params: Reglage[]) {
         const connus = boisson.values?.params.flatMap((p) => (p.value === undefined ? [] : [{ ...p, value: p.value }]));
         const avant = connus?.length ? `Actuellement : ${resumer(boisson, connus)}.` : 'Réglages actuels non lus.';
@@ -80,13 +86,13 @@ function ReglagesDeBoisson({ machine, profils, interdit, actions }: PropsBoisson
             description: `${avant} Nouveaux réglages : ${resumer(boisson, params)}. ${PERSISTANT}`,
             action: 'Enregistrer',
             confirmer: async () => {
-                setEdition(null);
                 await actions.poster('command', {
                     action: 'saveToProfile',
                     beverageId: boisson.id,
                     profileId: numero,
                     params,
                 });
+                setEdition(null);
             },
         });
     }
@@ -114,7 +120,7 @@ function ReglagesDeBoisson({ machine, profils, interdit, actions }: PropsBoisson
                     isDisabled={!reglables.length}
                     options={reglables.map((b) => ({ value: String(b.id), label: b.label }))}
                     value={undefined}
-                    onChange={(id) => setEdition(reglables.find((b) => String(b.id) === id) ?? null)}
+                    onChange={(id) => editer(reglables.find((b) => String(b.id) === id) ?? null)}
                     width="100%"
                 />
             </Grid>
@@ -124,9 +130,9 @@ function ReglagesDeBoisson({ machine, profils, interdit, actions }: PropsBoisson
                     boisson={edition}
                     profil={nomProfil(profil)}
                     blocage={interdit}
-                    onFermer={() => setEdition(null)}
+                    refus={actions.echec}
+                    onFermer={() => editer(null)}
                     onEcrire={(params) => ecrire(edition, params)}
-                    onArreter={null}
                 />
             )}
         </VStack>
@@ -135,14 +141,19 @@ function ReglagesDeBoisson({ machine, profils, interdit, actions }: PropsBoisson
 
 function Machine({ machine, interdit }: { machine: VueMachine; interdit: string | null }) {
     const actions = useActions(machine.id);
-    const { agir, demander, poster, echec } = actions;
+    const { agir, demander, poster, echec, oublierRefus } = actions;
     const [quoi, setQuoi] = useState('all');
     const [fenetre, setFenetre] = useState<Fenetre | null>(null);
     const profils = useLecture<TousProfils>('profiles', machine.id, machine.enregistrements);
     const recettes = useLecture<RecettesTransferables>('recipes', machine.id, machine.enregistrements);
     const donnees = profils.donnees;
     const nommable = donnees?.model.namesCustomizable !== false;
+    /** Une fenêtre ne se ferme qu'après l'accord du serveur : un refus s'y lit, la saisie intacte. */
     const fermer = () => setFenetre(null);
+    function ouvrir(f: Fenetre | null) {
+        oublierRefus();
+        setFenetre(f);
+    }
 
     function activer(p: Profil) {
         demander({
@@ -159,8 +170,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
             description: PERSISTANT,
             action: 'Renommer',
             confirmer: async () => {
-                fermer();
                 await poster('profiles/name', { kind, index, name, icon });
+                fermer();
             },
         });
     }
@@ -171,8 +182,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
             description: PERSISTANT,
             action: "Écrire l'ordre",
             confirmer: async () => {
-                fermer();
                 await poster('profiles/favorites', { profileId: p.id, beverageIds });
+                fermer();
             },
         });
     }
@@ -185,8 +196,15 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
             description: `Le nom et le dessin de l'emplacement ${e.slot} sont remplacés, et ses réglages pour ${profil ? nomProfil(profil) : `le profil ${recipe.profileId}`}.${perte} ${PERSISTANT}`,
             action: 'Remplacer',
             confirmer: async () => {
+                const { id: recipeId, updatedAt: recipeUpdatedAt } = recipe;
+                try {
+                    await poster('command', { action: 'transferToSlot', recipeId, recipeUpdatedAt, slot: e.slot });
+                } catch (refus) {
+                    // Elle a pu changer sur un autre écran : montrer celle qui partirait maintenant.
+                    recettes.relire();
+                    throw refus;
+                }
                 fermer();
-                await poster('command', { action: 'transferToSlot', recipeId: recipe.id, slot: e.slot });
             },
         });
     }
@@ -195,8 +213,9 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
 
     return (
         <VStack gap={6}>
-            {[echec, profils.erreur ?? recettes.erreur].map(
-                (e) => e && <Banner key={e} status="error" title="Demande refusée" description={e} />,
+            {!fenetre && <Refus raison={echec} />}
+            {(profils.erreur ?? recettes.erreur) && (
+                <Banner status="error" title="Lecture impossible" description={profils.erreur ?? recettes.erreur} />
             )}
             <HStack gap={4} justify="between" vAlign="end" wrap="wrap">
                 <Heading level={2}>Dans la machine</Heading>
@@ -261,7 +280,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                                     isDisabled={refus !== null}
                                                     tooltip={refus ?? undefined}
                                                     onClick={() =>
-                                                        setFenetre({
+                                                        ouvrir({
                                                             genre: 'nom',
                                                             cible: {
                                                                 kind: 'profile',
@@ -282,7 +301,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                                 variant="ghost"
                                                 isDisabled={interdit !== null || sansOrdre !== null}
                                                 tooltip={interdit ?? sansOrdre ?? undefined}
-                                                onClick={() => setFenetre({ genre: 'ordre', profil: p })}
+                                                onClick={() => ouvrir({ genre: 'ordre', profil: p })}
                                             >
                                                 Ordre
                                             </Button>
@@ -326,7 +345,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                                                 isDisabled={refus !== null}
                                                                 tooltip={refus ?? undefined}
                                                                 onClick={() =>
-                                                                    setFenetre({
+                                                                    ouvrir({
                                                                         genre: 'nom',
                                                                         cible: {
                                                                             kind: 'custom',
@@ -348,7 +367,7 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                                                             isDisabled={interdit !== null || !recettes.donnees}
                                                             tooltip={interdit ?? undefined}
                                                             onClick={() =>
-                                                                setFenetre({ genre: 'transfert', emplacement: e })
+                                                                ouvrir({ genre: 'transfert', emplacement: e })
                                                             }
                                                         >
                                                             Transférer une recette
@@ -374,7 +393,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                 <Nommage
                     cible={fenetre.cible}
                     interdit={interdit}
-                    onFermer={fermer}
+                    erreur={echec}
+                    onFermer={() => ouvrir(null)}
                     onEcrire={(nom, icone) => renommer(fenetre.cible, nom, icone)}
                 />
             )}
@@ -382,7 +402,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                 <Ordre
                     profil={fenetre.profil}
                     interdit={interdit}
-                    onFermer={fermer}
+                    erreur={echec}
+                    onFermer={() => ouvrir(null)}
                     onEcrire={(ids) => ordonner(fenetre.profil, ids)}
                 />
             )}
@@ -391,7 +412,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
                     emplacement={fenetre.emplacement}
                     recettes={recettes.donnees?.recipes ?? []}
                     interdit={interdit}
-                    onFermer={fermer}
+                    erreur={echec}
+                    onFermer={() => ouvrir(null)}
                     onTransferer={(recette, perdus) => transferer(fenetre.emplacement, recette, perdus)}
                 />
             )}

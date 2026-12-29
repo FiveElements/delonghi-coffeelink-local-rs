@@ -16,6 +16,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Cadre } from '../Cadre';
+import { Refus } from '../Refus';
 import { appeler, useEtat, raison, type Vue } from '../etat';
 import {
     choisirNatures,
@@ -68,7 +69,7 @@ function Creation({ jetons, onCree }: { jetons: Jetons; onCree: (jeton: JetonCre
     return (
         <VStack gap={4}>
             <Heading level={2}>Créer un jeton</Heading>
-            {echec && <Banner status="error" title="Jeton non créé" description={echec} />}
+            <Refus titre="Jeton non créé" raison={echec} />
             <TextInput
                 label="Nom du jeton"
                 placeholder="Assistant de cuisine"
@@ -245,7 +246,7 @@ export default function PageJetons({ vue: initiale }: { vue: Vue }) {
                     description="COFFEELINK_COMMANDES est désactivé : même avec une portée d'action, un assistant ne peut rien déclencher sur la machine."
                 />
             )}
-            {echec && <Banner status="error" title="Une demande a échoué" description={echec} />}
+            <Refus titre="Une demande a échoué" raison={echec} />
             {jetons && (
                 <Creation
                     jetons={jetons}
@@ -265,7 +266,7 @@ export default function PageJetons({ vue: initiale }: { vue: Vue }) {
             {aRevoquer && (
                 <AlertDialog
                     isOpen
-                    onOpenChange={(ouvert) => !ouvert && setARevoquer(null)}
+                    onOpenChange={(ouvert) => !ouvert && !envoi && setARevoquer(null)}
                     title={`Révoquer le jeton « ${aRevoquer.name} » ?`}
                     description="Toute connexion MCP qui l'utilise sera refusée dès sa prochaine demande. C'est définitif."
                     cancelLabel="Annuler"

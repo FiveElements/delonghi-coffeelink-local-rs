@@ -45,11 +45,11 @@ export function Configuration(p: Props) {
         <Fenetre
             titre={`Configurer ${m.label}`}
             sousTitre="Rien ici n'est écrit dans la machine."
-            erreur={null}
+            erreur={p.rapport?.status === 'error' ? (p.rapport.description ?? p.rapport.title) : null}
             onFermer={p.onFermer}
             actions={<Button label="Fermer" onClick={p.onFermer} />}
         >
-            {p.rapport && <Banner {...p.rapport} />}
+            {p.rapport && p.rapport.status !== 'error' && <Banner {...p.rapport} />}
             <VStack gap={3}>
                 <TextInput
                     label="Nom de la machine"

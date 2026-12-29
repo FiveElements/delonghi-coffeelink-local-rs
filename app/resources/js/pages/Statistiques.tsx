@@ -20,6 +20,7 @@ import { ChoixMachine } from '../ChoixMachine';
 import { useStatistiques } from '../compteurs';
 import { appeler, useEtat, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
+import { Refus } from '../Refus';
 import { Copier } from '../statistiques/Copier';
 import {
     avecUnite,
@@ -340,9 +341,7 @@ function Machine({ machine }: { machine: VueMachine }) {
                 {machine.probleme && (
                     <Banner status="warning" title="Lecture impossible" description={machine.probleme} />
                 )}
-                {(echec ?? erreur) && (
-                    <Banner status="error" title="Compteurs indisponibles" description={echec ?? erreur} />
-                )}
+                {erreur && <Banner status="error" title="Compteurs indisponibles" description={erreur} />}
                 {info && <Banner status="info" title={info} />}
                 {manquee && <Banner status="warning" title={`${manquee.label} : échec`} description={manquee.motif} />}
                 {encours && (
@@ -358,6 +357,7 @@ function Machine({ machine }: { machine: VueMachine }) {
                     <Text color="secondary">Demande en attente : la machine viendra la chercher.</Text>
                 )}
             </VStack>
+            <Refus raison={echec} />
             {!releve && !erreur && ATTENTE.map((i) => <Skeleton key={i} index={i} height={HAUTEUR_BLOC} radius={4} />)}
             {releve?.count === 0 && (
                 <EmptyState

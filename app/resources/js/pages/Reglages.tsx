@@ -20,6 +20,7 @@ import { useLecture } from '../boissons';
 import { Confirmer } from '../Confirmer';
 import type { Vue, VueMachine } from '../etat';
 import { Avancement, ParMachine } from '../ParMachine';
+import { Refus } from '../Refus';
 import { ReglageConfirmations } from '../ReglageConfirmations';
 import {
     ecart,
@@ -54,8 +55,10 @@ function Valeur({
     const { min, max, label, value } = reglage;
     const [saisie, setSaisie] = useState<number | null>(null);
     const choisie = saisie ?? value ?? min;
+    const [rejetee, setRejetee] = useState(false);
     const inchangee = saisie === null || saisie === value;
-    const refus = interdit ?? (inchangee ? 'Choisir une autre valeur.' : null);
+    const refus =
+        interdit ?? (rejetee ? "Corriger d'abord la valeur refusée." : inchangee ? 'Choisir une autre valeur.' : null);
     return (
         <>
             <Text type="large" weight="semibold">
@@ -83,6 +86,7 @@ function Valeur({
                     max={max}
                     value={saisie ?? value}
                     onChange={setSaisie}
+                    onEntryErrorChange={(e) => setRejetee(e !== null)}
                     width={88}
                 />
             </HStack>
@@ -154,7 +158,8 @@ function Machine({ machine, interdit }: { machine: VueMachine; interdit: string 
     const inconnu = donnees !== null && donnees.model === null;
     return (
         <VStack gap={6}>
-            {[echec, erreur].map((e) => e && <Banner key={e} status="error" title="Demande refusée" description={e} />)}
+            <Refus raison={echec} />
+            {erreur && <Banner status="error" title="Réglages indisponibles" description={erreur} />}
             <HStack gap={4} justify="between" vAlign="center" wrap="wrap">
                 <VStack>
                     <Heading level={2}>Dans la machine</Heading>

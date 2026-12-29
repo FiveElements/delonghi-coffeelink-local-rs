@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
     bornes,
     dessin,
+    direMotif,
     profilsProposes,
     rayons,
     reglagesDirects,
@@ -178,5 +179,49 @@ describe('suivi', () => {
         const finies = [tache({ preparation: 7, etat: 'echouee', finiA: T })];
         expect(suivre(vue({ finies }), T, null).manquee?.preparation).toBe(7);
         expect(suivre(vue({ finies }), T + 3_600_000, null).manquee).toBeNull();
+    });
+
+    it("laisse redemander l'arrêt tant qu'il n'est pas confirmé", () => {
+        const demande = suivre(vue({ attente: [tache({ rang: 0 })] }), T, null);
+        expect(demande).toMatchObject({ enCours: false, arretDemande: true, arretUtile: true, arretManque: null });
+        for (const etat of ['echouee', 'annulee'] as const) {
+            const finies = [tache({ id: 't2', rang: 0, etat, finiA: T })];
+            expect(suivre(vue({ finies }), T + 1000, null)).toMatchObject({
+                arretManque: { id: 't2' },
+                arretUtile: true,
+            });
+            // Redemandé, puis trop ancien pour décrire la machine d'aujourd'hui.
+            expect(suivre(vue({ finies, encours: tache({ rang: 0 }) }), T, null).arretManque).toBeNull();
+            expect(suivre(vue({ finies }), T + 3_600_000, null).arretManque).toBeNull();
+        }
+    });
+
+    it("n'alerte plus d'un arrêt manqué si un autre a réussi, ou si la machine s'est mise au repos", () => {
+        const manque = tache({ rang: 0, etat: 'echouee', finiA: T });
+        const reussi = tache({ rang: 0, etat: 'faite', finiA: T + 1 });
+        expect(suivre(vue({ finies: [reussi, manque] }), T + 2, null).arretUtile).toBe(false);
+        const finies = [manque];
+        expect(suivre(vue({ finies }, { auRepos: true, at: T - 1 }), T, null).arretManque).toBe(manque);
+        expect(suivre(vue({ finies }, { auRepos: true, at: T + 1 }), T + 1, null).arretManque).toBeNull();
+        expect(suivre(vue({ finies }, { at: T + 1 }), T + 1, null).arretManque).toBe(manque);
+        const suivante = tache({ preparation: 7, creeA: T + 1 });
+        expect(suivre(vue({ finies, attente: [suivante] }), T + 1, null).arretManque).toBeNull();
+    });
+
+    it('garde un arrêt pour un café parti dont le suivi est coupé, pas pour celui qui n’est jamais parti', () => {
+        const partie = tache({ preparation: 7, etat: 'echouee', finiA: T });
+        expect(suivre(vue({ finies: [partie] }), T, null)).toMatchObject({ arretUtile: true, boisson: 7 });
+        const annulee = { ...partie, etat: 'annulee' as const };
+        expect(suivre(vue({ finies: [annulee] }), T, null)).toMatchObject({ arretUtile: false, manquee: annulee });
+        const arret = tache({ rang: 0, etat: 'faite', finiA: T + 1 });
+        expect(suivre(vue({ finies: [arret, partie] }), T + 1, null)).toMatchObject({
+            arretUtile: false,
+            manquee: null,
+        });
+    });
+
+    it('dit le motif, sauf un code interne', () => {
+        expect(direMotif(tache({ motif: 'suivi coupé.' }))).toBe(' Motif : suivi coupé.');
+        expect(direMotif(tache({ motif: 'muette' }))).toBe('');
     });
 });
