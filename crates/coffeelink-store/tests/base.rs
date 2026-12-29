@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use coffeelink_store::{Base, CleLan, Comptes, Erreur, Image, Objet, Profil, Propriete, Recette};
+use coffeelink_store::{Base, CleLan, Comptes, DonneesMachine, Erreur, Image, Objet, Profil, Propriete, Recette};
 use diesel::connection::SimpleConnection as _;
 use diesel::prelude::*;
 use diesel::sql_types::{Integer, Text};
@@ -172,4 +172,66 @@ fn un_jeton_se_revoque_une_seule_fois() {
     let jeton = base.jeton_par_empreinte("empreinte").unwrap().unwrap();
     assert_eq!((jeton.id, jeton.utilise, jeton.revoque), (id, Some(2), Some(3)));
     assert_eq!(base.jetons().unwrap(), [jeton]);
+}
+
+/// Ce que laisse un `slice` de JavaScript au milieu d'un emoji.
+const COUPE: &str = r#"\ud83e"#;
+
+#[test]
+fn un_texte_coupe_par_node_n_efface_rien() {
+    let dossier = tempfile::tempdir().unwrap();
+    let chemin = dossier.path().join("lan-server.db");
+    drop(Base::ouvrir(&chemin).unwrap());
+    let sql = format!(
+        r#"UPDATE machines SET data = '{{"label":"Cuisine {COUPE}","autre":1}}';
+           INSERT INTO meta VALUES('m1', 'beanPresets', '[{{"id":"b1","name":"Grain {COUPE}"}}]', 1);
+           INSERT INTO recipes VALUES('m1', 'r', 1, '{{"id":"r","name":"{COUPE}"}}');"#
+    );
+    directe(&chemin).batch_execute(&sql).unwrap();
+
+    let base = Base::ouvrir(&chemin).unwrap();
+    assert_eq!(base.machines().unwrap()[0].label(), Some("Cuisine "));
+    base.renommer_machine("m1", Some("B")).unwrap();
+    assert_eq!(base.machines().unwrap()[0].data["autre"], 1);
+    let m = base.machine("m1");
+    assert_eq!(m.meta::<Value>("beanPresets").unwrap(), Some(json!([{ "id": "b1", "name": "Grain " }])));
+    assert_eq!((m.metas().unwrap().len(), m.recettes().unwrap().len()), (1, 1));
+}
+
+#[test]
+fn une_valeur_illisible_n_est_jamais_ecrasee() {
+    let dossier = tempfile::tempdir().unwrap();
+    let chemin = dossier.path().join("lan-server.db");
+    drop(Base::ouvrir(&chemin).unwrap());
+    let sql = "INSERT INTO meta VALUES('m1', 'reglages', '{', 1), ('m1', 'checksums', '[]', 1);
+               INSERT INTO settings VALUES('machineSeq', 'x', 1)";
+    directe(&chemin).batch_execute(sql).unwrap();
+
+    let base = Base::ouvrir(&chemin).unwrap();
+    let m = base.machine("m1");
+    let illisible = |e: Erreur, attendue: &str| matches!(e, Erreur::Illisible(cle) if cle == attendue);
+    assert!(illisible(m.noter_reglages(&[(63, 1)], "x", 2).unwrap_err(), "reglages"));
+    assert!(illisible(m.enregistrer_sommes(&objet(json!({ "a": 1 })), 2).unwrap_err(), "checksums"));
+    assert!(illisible(base.creer_machine(None, 2).unwrap_err(), "machineSeq"));
+    assert!(illisible(m.meta_a_reecrire::<Value>("reglages").unwrap_err(), "reglages"));
+    assert_eq!(m.meta_a_reecrire::<Value>("absente").unwrap(), None);
+    // Une simple lecture s'en passe.
+    assert_eq!(m.meta::<Value>("reglages").unwrap(), None);
+    assert_eq!((base.machines().unwrap().len(), m.meta::<Value>("checksums").unwrap()), (1, Some(json!([]))));
+}
+
+#[test]
+fn un_ensemble_entre_en_entier_ou_pas_du_tout() {
+    let base = Base::en_memoire().unwrap();
+    let m = base.machine("m1");
+    let ecrire = |m: &DonneesMachine<'_>| {
+        m.definir_meta("a", &json!(1), 1)?;
+        m.enregistrer_statistiques(&[(1, 1)], 1)?;
+        m.meta::<i64>("a")
+    };
+    let rate: Result<(), _> = m.ensemble(|m| ecrire(m).and(Err(Erreur::Chemin)));
+    assert!(rate.is_err());
+    assert_eq!((m.metas().unwrap().len(), m.comptes().unwrap()), (0, Comptes::default()));
+    assert_eq!(m.ensemble(ecrire).unwrap(), Some(1));
+    assert_eq!(m.comptes().unwrap().statistiques, 1);
 }
