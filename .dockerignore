@@ -11,3 +11,5 @@
 app/public/build
 app/storage
 app/.agents
+app/essais
+app/tests

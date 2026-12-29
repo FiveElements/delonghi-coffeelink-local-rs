@@ -24,12 +24,23 @@ ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
     CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
     CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
 WORKDIR /src
+# Les dépendances d'abord, contre des sources vides : cette couche ne change qu'avec les Cargo.*, et
+# le cache de la CI la garde, alors qu'il ne garde pas un montage de `target`.
 COPY Cargo.toml Cargo.lock ./
-COPY crates/ crates/
-COPY app/ app/
+COPY app/Cargo.toml app/
+COPY crates/coffeelink-core/Cargo.toml crates/coffeelink-core/
+COPY crates/coffeelink-runtime/Cargo.toml crates/coffeelink-runtime/
+COPY crates/coffeelink-store/Cargo.toml crates/coffeelink-store/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/target,id=target-$TARGETARCH \
-    cargo build --release --locked -p coffeelink --target "$(cat /cible)" \
+    for d in app crates/*; do mkdir -p "$d/src" && touch "$d/src/lib.rs"; done \
+ && echo 'fn main() {}' > app/src/main.rs \
+ && cargo build --release --locked -p coffeelink --target "$(cat /cible)"
+COPY crates/ crates/
+COPY app/src/ app/src/
+# Cargo compare les dates : les vraies sources doivent paraître plus récentes que les vides.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    find app crates -name '*.rs' -exec touch {} + \
+ && cargo build --release --locked -p coffeelink --target "$(cat /cible)" \
  && cp "target/$(cat /cible)/release/coffeelink" /coffeelink && mkdir /vide
 
 FROM debian:trixie-slim
