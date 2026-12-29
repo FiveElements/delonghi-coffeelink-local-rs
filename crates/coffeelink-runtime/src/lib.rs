@@ -47,6 +47,10 @@ pub use systeme::{Fiche, Journaux, PointLocal, Presence};
 
 /// Durée d'une écoute : au-delà, on cesse de s'annoncer et la machine redevient disponible.
 pub const DUREE_ECOUTE: Duration = Duration::from_secs(5 * 60);
+/// Une demande est de toute façon menée à son terme ; ceci laisse voir la suite, sans tenir la machine
+/// plus que nécessaire : elle n'a qu'un interlocuteur, et chaque annonce la sollicite.
+const DUREE_COMMANDE: Duration = Duration::from_secs(3 * 60);
+const DUREE_LECTURE: Duration = Duration::from_secs(30);
 
 /// Ce qui est commun à toutes les machines.
 #[derive(Debug, Clone)]
@@ -136,13 +140,14 @@ impl Runtime {
     /// Le réglage manquant ou le port fermé, plutôt qu'un faux succès : s'annoncer sans port ouvert
     /// évincerait l'interlocuteur actuel de la machine sans pouvoir le remplacer.
     pub fn ecouter(&self, id: Option<&str>) -> Result<(), Refus> {
-        self.ecouter_pour(id, |_| Ok(()))
+        self.ecouter_pour(id, DUREE_ECOUTE, |_| Ok(()))
     }
 
     /// Fait accepter un travail par la machine, puis l'écoute le temps de le mener.
     fn ecouter_pour<T>(
         &self,
         id: Option<&str>,
+        duree: Duration,
         travail: impl FnOnce(&mut EtatMachine) -> Result<T, Refus>,
     ) -> Result<T, Refus> {
         let machine = self.machine(id)?;
@@ -155,7 +160,8 @@ impl Runtime {
                 return Err(Refus::Impossible("la machine vient d'être modifiée : recommencer".into()));
             }
             let accepte = travail(e)?;
-            e.ecoute_jusqua = Some(Instant::now() + DUREE_ECOUTE);
+            // Une écoute plus longue, déjà demandée, n'est pas raccourcie.
+            e.ecoute_jusqua = e.ecoute_jusqua.max(Some(Instant::now() + duree));
             Ok((accepte, !std::mem::replace(&mut e.annonce_en_cours, true)))
         })?;
         if lancer {
@@ -178,7 +184,8 @@ impl Runtime {
             ));
         }
         let libelle = tache.libelle().to_owned();
-        self.ecouter_pour(id, |e| {
+        let duree = if tache.genre() == Genre::Commande { DUREE_COMMANDE } else { DUREE_LECTURE };
+        self.ecouter_pour(id, duree, |e| {
             let enfilee = e.file.enfiler(tache, millis()).map_err(|pleine| Refus::Impossible(pleine.to_string()))?;
             let suite = if enfilee.fusionnee { "déjà demandée" } else { "demandée" };
             e.noter(Sens::Systeme, "tâche", format!("{} « {libelle} » {suite}", enfilee.id));

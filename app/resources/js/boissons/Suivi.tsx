@@ -12,8 +12,16 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { Power, RefreshCw, Square } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
-import { direMotif, type Suivi as EtatSuivi } from '../boissons';
-import { AGE_PERIME, libelleAlarme, libelleEtape, libelleEtat, type Monitor, type VueMachine } from '../etat';
+import { direMotif, jamaisPartie, type Suivi as EtatSuivi } from '../boissons';
+import {
+    AGE_PERIME,
+    libelleAlarme,
+    libelleEtape,
+    libelleEtat,
+    type Monitor,
+    type Tache,
+    type VueMachine,
+} from '../etat';
 import { Vitrine } from './Vitrine';
 
 const VEILLE = 0x04;
@@ -120,6 +128,32 @@ export function Arret({ suivi: { arretDemande, arretManque }, interdit, onArrete
     );
 }
 
+/** Une demande qui n'a pas abouti. Partie, elle a pu agir ; jamais partie, elle n'a rien fait. */
+function Manquee({ tache }: { tache: Tache }) {
+    if (jamaisPartie(tache)) {
+        return (
+            <Banner
+                role="alert"
+                status="warning"
+                title={`${tache.label} : la demande n'est pas partie`}
+                description="La machine est restée injoignable : elle n'a rien reçu et rien ne partira plus tard. Vérifier son Wi-Fi, puis redemander."
+            />
+        );
+    }
+    const annulee = tache.etat === 'annulee';
+    return (
+        <Banner
+            status="warning"
+            title={`${tache.label} : ${annulee ? 'annulée' : 'issue inconnue'}`}
+            description={
+                annulee
+                    ? tache.motif
+                    : `La commande a pu lui parvenir : regarder la machine avant de recommencer.${direMotif(tache)}`
+            }
+        />
+    );
+}
+
 interface Props {
     machine: VueMachine;
     suivi: EtatSuivi;
@@ -138,8 +172,11 @@ export function Suivi({ machine, suivi, maintenant, nom, interdit, onArreter, on
     const { monitor } = machine;
     const perime = !monitor || maintenant - monitor.at > AGE_PERIME;
     // Une commande attend la fin de la précédente, parfois de longues secondes.
-    const demandee = machine.file.attente.some((t) => t.rang === 1 && t.faits < t.total);
-    const { boisson, progression, enCours, arretUtile, manquee } = suivi;
+    const attend = (t: Tache | null) => t?.rang === 1 && t.faits < t.total;
+    const demandee = machine.file.attente.some(attend);
+    // Sans état récent, rien ne dit que celle en cours est arrivée.
+    const enChemin = demandee || attend(machine.file.encours);
+    const { boisson, progression, enCours, arretUtile, manquee, nonPartie } = suivi;
     const arret = <Arret suivi={suivi} interdit={interdit} onArreter={onArreter} />;
     const contenu = enCours ? (
         <VStack gap={3}>
@@ -153,14 +190,26 @@ export function Suivi({ machine, suivi, maintenant, nom, interdit, onArreter, on
             </StackItem>
             <StackItem>
                 {perime ? (
-                    <Button
-                        label="Lire l'état"
-                        isDisabled={machine.probleme !== null}
-                        tooltip={machine.probleme ?? undefined}
-                        isLoading={machine.file.total > 0}
-                        icon={<Icon icon={RefreshCw} />}
-                        onClick={onLireEtat}
-                    />
+                    // Sans état récent, elle dort peut-être : pouvoir l'allumer sans attendre de le savoir.
+                    <HStack gap={2} wrap="wrap" justify="end">
+                        <Button
+                            label="Lire l'état"
+                            isDisabled={machine.probleme !== null}
+                            tooltip={machine.probleme ?? undefined}
+                            isLoading={machine.file.total > 0 && !enChemin}
+                            icon={<Icon icon={RefreshCw} />}
+                            onClick={onLireEtat}
+                        />
+                        <Button
+                            label="Allumer"
+                            icon={<Icon icon={Power} />}
+                            variant="primary"
+                            isLoading={enChemin}
+                            isDisabled={interdit !== null}
+                            tooltip={interdit ?? undefined}
+                            onClick={() => onAlimenter(true)}
+                        />
+                    </HStack>
                 ) : (
                     <Button
                         label={monitor.stateByte === VEILLE ? 'Allumer' : 'Éteindre'}
@@ -178,17 +227,8 @@ export function Suivi({ machine, suivi, maintenant, nom, interdit, onArreter, on
     return (
         <VStack gap={3}>
             <Card elevation={enCours ? 'med' : 'none'}>{contenu}</Card>
-            {manquee && !enCours && (
-                <Banner
-                    status="warning"
-                    title={`${manquee.label} : ${manquee.etat === 'annulee' ? 'annulée' : 'issue inconnue'}`}
-                    description={
-                        manquee.etat === 'annulee'
-                            ? manquee.motif
-                            : `La commande a pu lui parvenir : regarder la machine avant de recommencer.${direMotif(manquee)}`
-                    }
-                />
-            )}
+            {manquee && !enCours && <Manquee tache={manquee} />}
+            {nonPartie && <Manquee tache={nonPartie} />}
             {arretUtile && !enCours && arret}
         </VStack>
     );

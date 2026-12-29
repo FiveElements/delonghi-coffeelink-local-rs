@@ -223,6 +223,8 @@ export interface Suivi {
     arretUtile: boolean;
     /** La dernière préparation n'a pas abouti. */
     manquee: Tache | null;
+    /** Allumer, éteindre ou choisir un profil n'a pas pu partir : la machine est restée injoignable. */
+    nonPartie: Tache | null;
     /** La tâche dont la boisson coule. À rendre au prochain appel, pour savoir qu'elle a fini. */
     coule: string | null;
 }
@@ -252,6 +254,12 @@ export function suivre({ monitor, file }: VueMachine, maintenant: number, coulai
     // Partie puis perdue de vue, une boisson peut couler encore, sauf si un arrêt a été confirmé depuis.
     const arretee = (t: Tache) => t.etat === 'echouee' && arret?.etat === 'faite' && finie(arret) >= finie(t);
     const manquee = !demandee && recente && ratee(recente) && !arretee(recente) ? recente : null;
+    // La dernière demande seulement : une plus récente a pu partir depuis.
+    const geste = file.finies.find((t) => t.rang === 1);
+    const nonPartie =
+        geste && jamaisPartie(geste) && geste.preparation === undefined && maintenant - finie(geste) < DUREE_MAX
+            ? geste
+            : null;
     return {
         enCours,
         boisson: demandee?.preparation ?? recente?.preparation ?? null,
@@ -260,9 +268,13 @@ export function suivre({ monitor, file }: VueMachine, maintenant: number, coulai
         arretManque,
         arretUtile: enCours || arretDemande || !!arretManque || manquee?.etat === 'echouee',
         manquee,
+        nonPartie: vives.some((t) => t.rang === 1) ? null : nonPartie,
         coule: coule ? demandee.id : coulait,
     };
 }
+
+/** Le serveur l'a gardée sans que la machine vienne la prendre : elle n'a rien pu faire. */
+export const jamaisPartie = ({ etat, motif, partie }: Tache) => !partie && etat === 'annulee' && motif === 'muette';
 
 /** Le motif d'un échec, en fin de phrase ; « muette » est un code, que les phrases disent déjà. */
 export const direMotif = ({ motif }: Tache) =>

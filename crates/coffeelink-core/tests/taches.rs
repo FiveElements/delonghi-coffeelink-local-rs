@@ -121,6 +121,17 @@ fn jouer(file: &mut File, e: &mut Etape) -> String {
     file.annuler(e.annuler.as_deref(), "demandé", e.a).to_string()
 }
 
+fn oublier(v: &mut Value, champ: &str) {
+    match v {
+        Value::Object(o) => {
+            o.remove(champ);
+            o.values_mut().for_each(|v| oublier(v, champ));
+        }
+        Value::Array(a) => a.iter_mut().for_each(|v| oublier(v, champ)),
+        _ => {}
+    }
+}
+
 #[test]
 fn suit_pas_a_pas_l_ordonnanceur_typescript() {
     let scenarios: Vec<Scenario> = serde_json::from_str(include_str!("../../../fixtures/taches.json")).unwrap();
@@ -135,7 +146,10 @@ fn suit_pas_a_pas_l_ordonnanceur_typescript() {
             assert_eq!(resume(&file.vue()), attendu, "scénario {s}, étape {i}");
             vus.extend(rendu.split(' ').map(str::to_owned));
         }
-        assert_eq!(serde_json::to_value(file.vue()).unwrap(), scenario.vue, "scénario {s}");
+        let mut vue = serde_json::to_value(file.vue()).unwrap();
+        // Ajouté par cette version : inconnu de la référence.
+        oublier(&mut vue, "partie");
+        assert_eq!(vue, scenario.vue, "scénario {s}");
     }
     // Sans ces cas, l'accord ne prouverait pas grand-chose.
     for cas in ["muette", "repris", "perdu", "faite", "interrompue", "echouee", "fusion", "pleine", "soutien"] {
@@ -303,6 +317,36 @@ fn une_machine_qui_refuse_n_est_pas_une_machine_muette() {
     file.tic(0);
     assert_eq!(file.tic(60_000), []);
     assert!(matches!(&file.tic(90_001)[..], [Evenement::Muette { .. }]));
+}
+
+#[test]
+fn une_commande_jamais_servie_n_a_pas_une_issue_inconnue() {
+    // Relevé en production : l'espresso n'était jamais parti, l'interface disait le contraire.
+    let mut file = File::default();
+    file.enfiler(cafe("Café"), 0).unwrap();
+    file.tic(0);
+    assert_eq!(file.tic(60_000), []);
+    assert!(matches!(&file.tic(60_001)[..], [Evenement::Muette { .. }]));
+    assert_eq!(file.vue().finies[0].etat, Etat::Annulee);
+    assert!(matches!(file.a_servir(61_000), AServir::Rien));
+
+    // Servie, délogée par un arrêt, puis plus de nouvelles : elle a pu agir, même si rien ne coule.
+    let mut file = File::default();
+    let pas = vec![Pas::new("Allumer", Attente::Fenetre { trame: "AAA=".into() }, 75_000)];
+    file.enfiler(Tache::new("Allumer", Rang::Commande, Genre::Commande, pas), 0).unwrap();
+    file.a_servir(0);
+    file.enfiler(arret(), 1_000).unwrap();
+    file.tic(1_000);
+    assert!(matches!(&file.tic(91_001)[..], [Evenement::Muette { restantes: 1, .. }]));
+    let parties: Vec<_> = file.vue().finies.into_iter().map(|t| (t.label, t.partie)).collect();
+    assert_eq!(parties, [("Allumer".into(), true), ("Arrêt".into(), false)]);
+
+    // Servie, puis plus de nouvelles : elle coule peut-être.
+    let mut file = File::default();
+    file.enfiler(cafe("Café"), 0).unwrap();
+    file.a_servir(0);
+    assert!(matches!(&file.tic(25_001)[..], [Evenement::Muette { .. }]));
+    assert_eq!(file.vue().finies[0].etat, Etat::Echouee);
 }
 
 #[test]

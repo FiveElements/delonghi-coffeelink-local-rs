@@ -14,6 +14,7 @@ const TACHE: Tache = {
     id: 't1',
     label: 'Lecture',
     rang: 2,
+    partie: false,
     etat: 'attente',
     total: 3,
     faits: 0,

@@ -44,6 +44,9 @@ pub const DELAI_MUET: u64 = 25_000;
 /// Le même délai quand la machine répond sans venir, ou quand un arrêt attend : relevé sur une ECAM
 /// réelle, elle refuse parfois les annonces 35 s, puis revient d'elle-même.
 pub const DELAI_REFUS: u64 = 90_000;
+/// Le même délai pour une commande qui n'est pas encore partie : sur une liaison Wi-Fi difficile, la
+/// machine ne passe que toutes les 30 s. Pas plus : un café ne doit pas couler quand on est reparti.
+pub const DELAI_COMMANDE: u64 = 60_000;
 /// Un arrêt est redit, une visite sur deux : perdu, il laisserait couler. Moins souvent si rien ne coule.
 const ENVOIS_ARRET: u32 = 3;
 const ENVOIS_ARRET_SI_COULE: u32 = 6;
@@ -249,6 +252,7 @@ impl Tache {
             demarre_a: self.demarree,
             fini_a: self.finie,
             preparation: self.preparation,
+            partie: self.est_partie(),
         }
     }
 }
@@ -275,6 +279,8 @@ pub struct VueTache {
     /// La boisson que cette tâche fait couler.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preparation: Option<u8>,
+    /// La machine en a reçu au moins une partie : même annulée, elle a pu agir.
+    pub partie: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -508,10 +514,17 @@ impl File {
 
         let depuis = tete.demarree.unwrap_or(0).max(self.dernier_contact);
         let vivante = self.dernier_signe.is_some_and(|a| maintenant.saturating_sub(a) <= DELAI_MUET);
-        let patience = if vivante || tete.arret { DELAI_REFUS } else { DELAI_MUET };
+        // Jamais servie, elle n'a rien pu faire : ce n'est pas la même nouvelle qu'une issue inconnue.
+        let jamais_partie = tete.genre == Genre::Commande && !tete.est_partie();
+        let patience = match (vivante || tete.arret, jamais_partie) {
+            (true, _) => DELAI_REFUS,
+            (false, true) => DELAI_COMMANDE,
+            (false, false) => DELAI_MUET,
+        };
         if maintenant.saturating_sub(depuis) > patience {
             let (id, libelle, restantes) = (tete.id(), tete.libelle.clone(), self.liste.len() - 1);
-            self.finir(0, Etat::Echouee, Some("muette".into()), maintenant);
+            let etat = if jamais_partie { Etat::Annulee } else { Etat::Echouee };
+            self.finir(0, etat, Some("muette".into()), maintenant);
             self.annuler(None, "muette", maintenant);
             return vec![Evenement::Muette { id, libelle, restantes }];
         }

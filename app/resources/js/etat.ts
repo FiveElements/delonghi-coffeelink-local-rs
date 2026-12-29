@@ -43,6 +43,8 @@ export interface Tache {
     rang: number;
     /** La boisson que cette tâche fait couler. */
     preparation?: number;
+    /** La machine en a reçu au moins une partie : même annulée, elle a pu agir. */
+    partie: boolean;
     etat: 'attente' | 'encours' | 'faite' | 'interrompue' | 'echouee' | 'annulee';
     total: number;
     faits: number;

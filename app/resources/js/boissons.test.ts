@@ -4,6 +4,7 @@ import {
     bornes,
     dessin,
     direMotif,
+    jamaisPartie,
     profilsProposes,
     rayons,
     reglagesDirects,
@@ -133,6 +134,7 @@ describe('suivi', () => {
         id: 't1',
         label: 'Expresso',
         rang: 1,
+        partie: false,
         etat: 'attente',
         motif: null,
         faits: 0,
@@ -218,6 +220,23 @@ describe('suivi', () => {
             arretUtile: false,
             manquee: null,
         });
+    });
+
+    it('distingue une demande jamais partie d’une issue inconnue', () => {
+        const perdue = tache({ etat: 'annulee', motif: 'muette', finiA: T });
+        expect(suivre(vue({ finies: [perdue] }), T, null).nonPartie).toBe(perdue);
+        expect(suivre(vue({ finies: [perdue], encours: tache({}) }), T, null).nonPartie).toBeNull();
+        expect(suivre(vue({ finies: [tache({ etat: 'faite' }), perdue] }), T, null).nonPartie).toBeNull();
+        expect(suivre(vue({ finies: [perdue] }), T + 3_600_000, null).nonPartie).toBeNull();
+        const cafe = { ...perdue, preparation: 7 };
+        expect(suivre(vue({ finies: [cafe] }), T, null)).toMatchObject({
+            nonPartie: null,
+            manquee: cafe,
+            arretUtile: false,
+        });
+        expect(jamaisPartie(cafe)).toBe(true);
+        expect(jamaisPartie({ ...cafe, etat: 'echouee' })).toBe(false);
+        expect(jamaisPartie({ ...perdue, partie: true })).toBe(false);
     });
 
     it('dit le motif, sauf un code interne', () => {
