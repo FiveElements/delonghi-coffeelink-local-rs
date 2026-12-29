@@ -43,14 +43,23 @@ Pas d'ORM Laravel, d'authentification, de file d'attente ni de Tailwind à ce st
   trames sont dans `coffeelink-core`. Illustrations de `public/grains/` : propriété de De'Longhi.
 - `resources/js/machine.ts`, `resources/js/ChoixMachine.tsx` — machine affichée, commune à toutes les
   pages ; `resources/js/machines/` — configuration d'une machine.
-- `tests/` — tests HTTP (`#[laravel::test]`).
+- `tests/` — tests HTTP (`#[laravel::test]`), un seul exécutable : tout nouveau fichier se déclare dans `tests/tout.rs`.
+- `essais/` — scénarios de navigateur : `machine.ts` simule la machine, `banc.ts` démarre le serveur face à elle
+  (ports 8300+ et 3300+, base en mémoire, sans `app/.env`) ; un scénario s'ajoute à la table de `lancer.ts`.
+  Attendre une condition (`verifier`), jamais une durée.
 
 ## Commandes
 
+- Avant de rendre un travail : `scripts/verifier.sh` (à la racine), le script même de la CI ;
+  `scripts/verifier.sh serveur` ou `interface` pour une moitié.
 - Tests : `cargo test --workspace` ; lint : `cargo clippy --workspace --all-targets` ; format : `cargo fmt`
+- Un seul groupe de tests HTTP : `cargo test -p coffeelink machines::`
 - Interface (dans `app/`) : `npm run types:check`, `npm run check`, `npm run test`, `npm run build`
   — TypeScript 7 strict (`tsconfig.json`) et oxlint typé (bloc `lint` de `vite.config.ts`) : aucun avertissement
   toléré ; une exception se justifie sur sa ligne (`oxlint-disable-next-line règle -- raison`)
+- Navigateur (dans `app/`, Chrome installé) : `npm run essais` compile puis joue tous les scénarios ;
+  `node essais/lancer.ts grains --photos` n'en joue qu'un, sans recompiler, et garde ses captures dans
+  `storage/essais/`. `npm run simulateur` laisse le serveur et sa machine simulée ouverts, à essayer à la main.
 - Astryx (dans `app/`) : `npm run astryx -- <commande>`
 
 ## Conventions

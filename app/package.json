@@ -11,6 +11,8 @@
         "check": "vp check",
         "test": "vp test run",
         "check:fix": "vp check --fix",
+        "essais": "cargo build --locked -p coffeelink && vp build --logLevel warn && node essais/lancer.ts",
+        "simulateur": "cargo build --locked -p coffeelink && vp build --logLevel warn && node essais/lancer.ts --libre",
         "theme": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs theme build resources/theme/coffeelink.ts --out resources/theme/genere/coffeelink.css",
         "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs"
     },
@@ -37,6 +39,7 @@
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.15",
+        "puppeteer-core": "^26.3.0",
         "vite-plus": "1.8.0"
     },
     "overrides": {
