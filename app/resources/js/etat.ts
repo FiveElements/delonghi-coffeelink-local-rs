@@ -118,6 +118,11 @@ export function dater(vue: Vue, ici: number): Vue {
 /** L'état livré avec la page : un retour arrière le ressort de l'historique, il garde alors son âge. */
 export const daterInitial = (vue: Vue, ici: number): Vue => recaler(vue, ici, avance);
 
+/** Au-delà, le serveur ne répondra plus : une question restée ouverte cacherait le bouton d'arrêt. */
+const ATTENTE_MAX = 15_000;
+/** Demander la clé interroge plusieurs services de De'Longhi, l'un après l'autre. */
+const ATTENTE_CLE = 120_000;
+
 /** Appelle l'API, pour une machine s'il y a lieu ; un refus devient une erreur, avec la phrase du serveur. */
 export async function appeler<T>(
     chemin: string,
@@ -130,6 +135,7 @@ export async function appeler<T>(
         const suite = chemin.includes('?') ? '&' : '?';
         const cible = machine === null ? '' : `${suite}machine=${encodeURIComponent(machine)}`;
         reponse = await fetch(`/api/${chemin}${cible}`, {
+            signal: AbortSignal.timeout(chemin === 'lankey' ? ATTENTE_CLE : ATTENTE_MAX),
             ...options,
             ...(corps !== undefined && {
                 body: JSON.stringify(corps),

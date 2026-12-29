@@ -158,7 +158,7 @@ test('un refus du serveur garde sa phrase, une panne en a une', async () => {
     vi.stubGlobal('fetch', repondre);
     repondre.mockResolvedValueOnce(Response.json({ error: 'port fermé' }, { status: 409 }));
     await expect(appeler('ecoute', 'm 1', { method: 'POST' })).rejects.toThrow('port fermé');
-    expect(repondre).toHaveBeenLastCalledWith('/api/ecoute?machine=m%201', { method: 'POST' });
+    expect(repondre).toHaveBeenLastCalledWith('/api/ecoute?machine=m%201', expect.objectContaining({ method: 'POST' }));
     repondre.mockResolvedValueOnce(Response.json({ message: 'Trop de demandes' }, { status: 429 }));
     await expect(appeler('stats', 'm1')).rejects.toThrow('Trop de demandes');
     repondre.mockResolvedValueOnce(new Response('<html>', { status: 502 }));
