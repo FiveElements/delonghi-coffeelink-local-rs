@@ -1,7 +1,8 @@
+use std::path::Path;
 use std::time::Duration;
 
 use coffeelink_runtime::Runtime;
-use coffeelink_store::{Base, Erreur};
+use coffeelink_store::{Base, Erreur, sauvegarder_avant_mise_a_jour};
 use laravel::errors::public_message;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::TrustHosts;
@@ -16,7 +17,7 @@ use crate::config::coffeelink::Coffeelink;
 use crate::enregistrement::Enregistreur;
 use crate::http::middleware::{HandleInertiaRequests, garde_navigateur};
 use crate::parc::Parc;
-use crate::{enregistrement, routes};
+use crate::{enregistrement, routes, version};
 
 /// Au-delà, un arrêt n'attend plus les dernières lectures : Docker n'accorde que 10 s en tout.
 const DELAI_ARRET: Duration = Duration::from_secs(5);
@@ -26,7 +27,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_services(|app| {
             app.singleton(async |app| Ok(Parc::new(Coffeelink::clone(app.config().section::<Coffeelink>()))));
             app.singleton(async |app| Ok(Cloud::new(ReglagesCloud::clone(app.config().section::<ReglagesCloud>()))));
-            app.singleton(async |app| Ok(Base::ouvrir(&app.config().section::<Coffeelink>().chemin_base())?));
+            app.singleton(async |app| Ok(ouvrir_base(&app.config().section::<Coffeelink>().chemin_base())?));
             app.singleton(async |_| Ok(Enregistreur::new()));
             app.singleton(async |app| {
                 let base = app.resolve::<Base>().await?;
@@ -94,6 +95,18 @@ pub fn configure() -> ApplicationBuilder {
 
 pub fn create() -> Application {
     configure().create()
+}
+
+/// Une sauvegarde manquée ne prive pas de café : elle se dit, et sera retentée au démarrage suivant.
+fn ouvrir_base(chemin: &Path) -> coffeelink_store::Result<Base> {
+    match sauvegarder_avant_mise_a_jour(chemin, version::NUMERO) {
+        Ok(Some(copie)) => tracing::info!(copie = %copie.display(), "base sauvegardée avant mise à jour"),
+        Ok(None) => {}
+        Err(erreur) => {
+            tracing::error!(%erreur, "base NON sauvegardée avant mise à jour : le serveur démarre sans copie")
+        }
+    }
+    Base::ouvrir(chemin)
 }
 
 async fn ouvrir_port_machine(runtime: Inject<Runtime>) -> laravel::Result<()> {
