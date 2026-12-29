@@ -318,12 +318,22 @@ pub static OUTILS: LazyLock<Vec<Outil>> = LazyLock::new(|| {
         Outil::new(
             "start_beverage",
             "boissons:action",
-            "Lance une VRAIE préparation sur la machine physique. Action irréversible une fois envoyée ; la répéter \
-             prépare une seconde boisson.",
+            "Lance une VRAIE préparation sur la machine physique. Action irréversible une fois envoyée. \
+             Refusée tant qu'une préparation est en cours ; stop_beverage l'arrête.",
             async |s: Services, a: Preparation| {
                 let mut corps = json!(a);
                 corps["action"] = "dispense".into();
                 commande::store(s.runtime, s.base, cible(a.machine), requete(corps).await?).await
+            },
+        ),
+        Outil::new(
+            "stop_beverage",
+            "boissons:action",
+            "Arrête la préparation en cours, et annule celle qui n'est pas encore partie. Suivre l'état ensuite : \
+             l'arrêt n'est confirmé que quand la machine se dit au repos.",
+            async |s: Services, a: Machine| {
+                let corps = requete(json!({ "action": "stop" })).await?;
+                commande::store(s.runtime, s.base, cible(a.machine), corps).await
             },
         ),
         Outil::new(

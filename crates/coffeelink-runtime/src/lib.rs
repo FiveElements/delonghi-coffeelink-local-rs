@@ -186,7 +186,7 @@ impl Runtime {
         let libelle = tache.libelle().to_owned();
         let duree = if tache.genre() == Genre::Commande { DUREE_COMMANDE } else { DUREE_LECTURE };
         self.ecouter_pour(id, duree, |e| {
-            let enfilee = e.file.enfiler(tache, millis()).map_err(|pleine| Refus::Impossible(pleine.to_string()))?;
+            let enfilee = e.file.enfiler(tache, millis()).map_err(|refus| Refus::Impossible(refus.to_string()))?;
             let suite = if enfilee.fusionnee { "déjà demandée" } else { "demandée" };
             e.noter(Sens::Systeme, "tâche", format!("{} « {libelle} » {suite}", enfilee.id));
             Ok(enfilee)

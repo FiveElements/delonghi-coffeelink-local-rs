@@ -27,6 +27,8 @@ pub enum Contenu {
         profil: Profil,
     },
     SynchroGrains(Synchro),
+    /// Le profil que la machine vient de recevoir : elle ne dit jamais lequel est actif.
+    ProfilImpose(u8),
     /// Couples (adresse, valeur), et la propriété qui les a portés s'il y en a une.
     Reglages {
         propriete: Option<String>,

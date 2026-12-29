@@ -490,7 +490,8 @@ async fn une_preparation_part_une_fois_et_l_arret_passe_devant() {
     let mut session = ouvrir_session(&mut flux).await;
 
     let cafe = rt.preparer(None, "Espresso", 1, 2, Action::Preparer, &[Reglage { id: 1, value: 40 }]).unwrap();
-    rt.preparer(None, "Espresso", 1, 2, Action::Preparer, &[Reglage { id: 1, value: 40 }]).unwrap();
+    let second = rt.preparer(None, "Espresso", 1, 2, Action::Preparer, &[Reglage { id: 1, value: 40 }]);
+    assert!(second.unwrap_err().to_string().contains("déjà en cours"), "deux écrans ne font pas deux cafés");
     let servies = visites(&mut flux, &mut session, 9).await;
     assert_eq!(servies.iter().filter(|t| **t == cafe.trame).count(), 1);
     assert_eq!(derniere(&rt).preparation, Some(1));
@@ -499,8 +500,22 @@ async fn une_preparation_part_une_fois_et_l_arret_passe_devant() {
     assert_eq!(arret.enfilee.position, 0);
     let servies = visites(&mut flux, &mut session, 9).await;
     let agissent: Vec<_> = servies.iter().filter(|t| t[2] == 0x83).collect();
-    assert!(agissent.iter().all(|t| **t == arret.trame), "le second café, pas encore parti, est annulé");
+    assert!(agissent.iter().all(|t| **t == arret.trame), "rien d'autre qu'un arrêt ne part");
     assert_eq!(agissent.len(), 3, "un arrêt perdu laisserait couler : il est redit, mais pas sans fin");
+}
+
+#[tokio::test]
+async fn le_profil_n_est_retenu_que_quand_la_machine_l_a_recu() {
+    let (depot, donnees) = mpsc::channel();
+    let rt = Runtime::new(Config { commandes: true, ..serveur() }, [machine(None)], &depot);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+
+    rt.choisir_profil(None, 3).unwrap();
+    assert_eq!(donnees.try_iter().count(), 0, "demandé, mais la machine ne sait encore rien");
+    visites(&mut flux, &mut session, 4).await;
+    let recues: Vec<_> = donnees.try_iter().map(|d| d.contenu).collect();
+    assert_eq!(recues, [Contenu::ProfilImpose(3)]);
 }
 
 #[tokio::test]

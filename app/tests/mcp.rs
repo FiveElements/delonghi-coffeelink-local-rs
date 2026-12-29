@@ -187,6 +187,16 @@ async fn une_preparation_part_une_fois_et_comme_par_l_api(app: Application) {
     let par_mcp = appeler(&app, &jeton, "start_beverage", json!({ "beverageId": 1, "profileId": 1 })).await.unwrap();
     assert_eq!(en_file(&app).await, 1);
     let corps = json!({ "action": "dispense", "beverageId": 1, "profileId": 1 });
+    // Un second écran, ou l'assistant qui insiste : un seul café.
+    let refus = app.post("/api/command").json(corps.clone()).await;
+    refus.assert_status(409);
+    assert!(refus.json()["error"].as_str().unwrap().contains("déjà en cours"));
+    // Rien n'est parti : aucun profil n'a été imposé à la machine.
+    assert_eq!(app.get("/api/profiles").await.json()["active"], Value::Null);
+
+    let arret = appeler(&app, &jeton, "stop_beverage", json!({})).await.unwrap();
+    assert_eq!(arret["program"], "Arrêt");
+    assert_eq!(en_file(&app).await, 1, "la boisson pas encore partie est annulée, l'arrêt part quand même");
     let par_l_api = app.post("/api/command").json(corps).await.json().clone();
     assert!(!par_mcp["frameHex"].as_str().unwrap().is_empty());
     assert_eq!(par_mcp["frameHex"], par_l_api["frameHex"]);
@@ -197,9 +207,11 @@ async fn le_verrou_vaut_aussi_pour_les_outils(app: Application) {
     app.resolve::<Runtime>().await.demarrer().await.unwrap();
     let (_, jeton) = creer(&app, json!(["boissons:action", "grains:action"])).await;
     let grain = json!({ "index": 1, "name": "Moka", "grinder": 4, "temperature": 1, "aroma": 3 });
-    for (outil, arguments) in
-        [("start_beverage", json!({ "beverageId": 1, "profileId": 1 })), ("bean_adapt_save", grain)]
-    {
+    for (outil, arguments) in [
+        ("start_beverage", json!({ "beverageId": 1, "profileId": 1 })),
+        ("stop_beverage", json!({})),
+        ("bean_adapt_save", grain),
+    ] {
         let refus = appeler(&app, &jeton, outil, arguments).await.unwrap_err();
         assert!(refus.contains("COFFEELINK_COMMANDES"), "{outil} : {refus}");
     }

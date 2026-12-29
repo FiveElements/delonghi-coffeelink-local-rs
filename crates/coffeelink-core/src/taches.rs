@@ -129,6 +129,10 @@ pub struct Tache {
     repetitions: u32,
     coupee_par: Option<String>,
     preparation: Option<u8>,
+    /// La machine a quitté le repos depuis que cette boisson est partie.
+    a_coule: bool,
+    /// Le profil que cette commande impose à la machine.
+    profil: Option<u8>,
     /// Un arrêt : passe devant tout, se redit, et n'est réussi que si la machine revient au repos.
     arret: bool,
     envois: u32,
@@ -161,6 +165,8 @@ impl Tache {
             repetitions: 1,
             coupee_par: None,
             preparation: None,
+            a_coule: false,
+            profil: None,
             arret: false,
             envois: 0,
             premier_envoi: None,
@@ -173,6 +179,11 @@ impl Tache {
     /// Fait couler cette boisson : un arrêt l'annule si elle n'est pas encore partie.
     pub fn qui_prepare(mut self, boisson: u8) -> Self {
         self.preparation = Some(boisson);
+        self
+    }
+
+    pub fn qui_impose(mut self, profil: u8) -> Self {
+        self.profil = Some(profil);
         self
     }
 
@@ -302,14 +313,21 @@ pub struct Enfilee {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("file pleine ({FILE_MAX} tâches en attente) : réessayer quand elle se sera écoulée")]
-pub struct FilePleine;
+pub enum Refusee {
+    #[error("file pleine ({FILE_MAX} tâches en attente) : réessayer quand elle se sera écoulée")]
+    FilePleine,
+    /// Deux écrans, ou un assistant, demandent presque ensemble : un seul café doit couler.
+    #[error("une préparation est déjà en cours : attendre sa fin, ou l'arrêter")]
+    DejaEnPreparation,
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum AServir<'a> {
     Pas {
         tache: &'a str,
         pas: &'a Pas,
+        /// Le profil que la machine prend avec cette trame.
+        profil: Option<u8>,
     },
     /// Le pas est parti : tenir la présence, avec cette trame s'il y en a une.
     Soutien(Option<&'a str>),
@@ -379,12 +397,23 @@ impl File {
         }
     }
 
+    /// Une boisson est demandée, ou coule encore. Sa tâche dure plus qu'elle : revenue au repos après
+    /// avoir coulé, elle a fini ; au repos avant, elle n'a pas commencé.
+    fn prepare(&self) -> bool {
+        let au_repos = matches!(self.repos, Some((true, _)));
+        self.liste.iter().any(|t| t.preparation.is_some() && t.pas_courant().is_some() && !(t.a_coule && au_repos))
+    }
+
     /// Ajoute une tâche à sa place, ou la fond dans une demande identique **encore en attente**.
     ///
     /// # Errors
     ///
-    /// File pleine, sauf pour un arrêt : c'est le seul geste qui agit sur une machine qui coule.
-    pub fn enfiler(&mut self, mut tache: Tache, maintenant: u64) -> Result<Enfilee, FilePleine> {
+    /// File pleine, sauf pour un arrêt : c'est le seul geste qui agit sur une machine qui coule. Ou une
+    /// boisson demandée avant la fin de la précédente.
+    pub fn enfiler(&mut self, mut tache: Tache, maintenant: u64) -> Result<Enfilee, Refusee> {
+        if tache.preparation.is_some() && self.prepare() {
+            return Err(Refusee::DejaEnPreparation);
+        }
         if tache.rang == Rang::Urgent {
             // Une boisson demandée juste avant coulerait sinon juste après l'arrêt.
             while let Some(i) = self.liste.iter().position(|t| t.preparation.is_some() && !t.est_partie()) {
@@ -421,7 +450,7 @@ impl File {
             return Ok(self.enfilee(numero, true));
         }
         if tache.rang != Rang::Urgent && self.liste.len() >= FILE_MAX {
-            return Err(FilePleine);
+            return Err(Refusee::FilePleine);
         }
         self.sequence += 1;
         tache.numero = self.sequence;
@@ -453,7 +482,7 @@ impl File {
             tete.premier_envoi.get_or_insert(maintenant);
             tete.vient_de_partir = true;
         }
-        AServir::Pas { tache: &tete.libelle, pas }
+        AServir::Pas { tache: &tete.libelle, pas, profil: tete.profil }
     }
 
     /// La machine a envoyé cette propriété. Vrai si un pas l'attendait.
@@ -492,6 +521,11 @@ impl File {
     /// La machine a donné son état : c'est la seule preuve qu'un arrêt a porté.
     pub fn etat_recu(&mut self, au_repos: bool, maintenant: u64) {
         self.repos = Some((au_repos, maintenant));
+        if !au_repos {
+            for t in self.liste.iter_mut().filter(|t| t.preparation.is_some() && t.est_partie()) {
+                t.a_coule = true;
+            }
+        }
         if au_repos
             && let Some(tete) = self.liste.first_mut()
             && tete.arret
@@ -684,7 +718,16 @@ impl File {
             tache.repetitions = precedente.repetitions + 1;
         }
         self.finies.push_front(tache);
-        self.finies.truncate(FINIES_GARDEES);
+        // Le dernier arrêt et la dernière boisson restent quoi qu'il arrive : l'interface en tire ses
+        // alertes, et une machine muette range d'un coup toutes les lectures par-dessus.
+        while self.finies.len() > FINIES_GARDEES {
+            let arret = self.finies.iter().position(|t| t.arret);
+            let boisson = self.finies.iter().position(|t| t.preparation.is_some());
+            let Some(i) = (0..self.finies.len()).rev().find(|i| Some(*i) != arret && Some(*i) != boisson) else {
+                break;
+            };
+            self.finies.remove(i);
+        }
     }
 }
 

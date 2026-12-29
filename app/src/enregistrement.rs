@@ -93,6 +93,9 @@ fn ecrire(machine: &DonneesMachine<'_>, donnee: &Donnee) -> Result<()> {
             genre: Some("beanSync".into()),
             data: objet(serde_json::to_value(synchro)?)?,
         }),
+        Contenu::ProfilImpose(profil) => {
+            machine.definir_meta("activeProfile", &json!({ "id": profil, "confirmed": true, "at": at }), at)
+        }
         Contenu::Reglages { propriete, releve, hex } => {
             if let Some(nom) = propriete {
                 let entrees: Vec<_> = releve.iter().map(|(a, v)| json!({ "addr": a, "value": v })).collect();
@@ -177,6 +180,14 @@ mod tests {
             }
             assert_eq!(lignes(&base.machine("m1")), cas["lignes"], "{}", cas["sorte"]);
         }
+    }
+
+    #[test]
+    fn le_profil_recu_par_la_machine_devient_le_profil_actif() {
+        let base = Base::en_memoire().unwrap();
+        ranger(&base, &Donnee { machine: "m1".into(), at: 7, contenu: Contenu::ProfilImpose(3) }).unwrap();
+        let actif = base.machine("m1").meta::<Value>("activeProfile").unwrap();
+        assert_eq!(actif, Some(json!({ "id": 3, "confirmed": true, "at": 7 })));
     }
 
     #[test]

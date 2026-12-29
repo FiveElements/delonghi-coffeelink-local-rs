@@ -14,7 +14,7 @@ use laravel::task;
 use serde_json::{Value, json};
 
 use super::boissons::rendre;
-use super::{Cible, charger, erreur, maintenant, refuser};
+use super::{Cible, charger, erreur, refuser};
 
 /// Aucun modèle n'en a davantage.
 const PROFILS_MAX: u8 = 5;
@@ -60,7 +60,9 @@ pub async fn store(
     match demande.action.as_str() {
         // Avant tout le reste, et sans attendre la base : la machine coule peut-être.
         "stop" => {
-            let (boisson, profil) = (demande.beverage_id.unwrap_or(1), demande.profile_id.unwrap_or(1));
+            // Sans la nommer, c'est celle que ce serveur fait couler.
+            let boisson = demande.beverage_id.or_else(|| en_preparation(&runtime, machine)).unwrap_or(1);
+            let profil = demande.profile_id.unwrap_or(1);
             Ok(repondre("Arrêt", runtime.arreter(machine, boisson, profil)))
         }
         "on" => {
@@ -82,6 +84,11 @@ pub async fn store(
         "selectProfile" => choisir_profil(&runtime, base, machine, demande.profile_id).await,
         _ => Ok(erreur(StatusCode::BAD_REQUEST, "action inconnue")),
     }
+}
+
+fn en_preparation(runtime: &Runtime, machine: Option<&str>) -> Option<u8> {
+    let file = runtime.vue().machines.into_iter().find(|m| Some(m.id.as_str()) == machine)?.file;
+    file.encours.iter().chain(&file.attente).find_map(|t| t.preparation)
 }
 
 async fn preparer(
@@ -122,9 +129,6 @@ async fn preparer(
     }
     let nom = lu.nom(boisson);
     let envoi = runtime.preparer(machine, &nom, boisson.id, profil, lu.action(boisson, &reglages), &reglages);
-    if envoi.is_ok() {
-        retenir_profil(runtime, base, machine, profil).await?;
-    }
     Ok(repondre(&format!("Préparer {nom}"), envoi))
 }
 
@@ -143,7 +147,6 @@ async fn choisir_profil(
     };
     let envoi = runtime.choisir_profil(machine, profil);
     if envoi.is_ok() {
-        retenir_profil(runtime, base, machine, profil).await?;
         // L'ordre d'affichage montré ensuite doit être celui de ce profil. Une file pleine n'y change rien.
         let _ =
             runtime.lire_proprietes(machine, &format!("Ordre d'affichage du profil {profil}"), &ordres(profil)[..1]);
@@ -151,30 +154,11 @@ async fn choisir_profil(
     Ok(repondre(&format!("Profil {profil}"), envoi))
 }
 
-/// Le dernier profil imposé à la machine, s'il y en a un. Une base illisible n'empêche pas d'allumer.
+/// Le dernier profil que la machine a reçu, s'il y en a un. Une base illisible n'empêche pas d'allumer.
 async fn profil_retenu(runtime: &Runtime, base: Inject<Base>, machine: Option<&str>) -> Option<u8> {
     let id = runtime.identifiant(machine).ok()?;
     let lu = task::spawn_blocking(move || base.machine(id).meta::<Value>("activeProfile")).await.ok()?;
     u8::try_from(lu.ok()??.get("id")?.as_u64()?).ok().filter(|p| (1..=PROFILS_MAX).contains(p))
-}
-
-/// La machine ne dit pas quel profil est actif : on retient le dernier qu'on lui a imposé.
-async fn retenir_profil(
-    runtime: &Runtime,
-    base: Inject<Base>,
-    machine: Option<&str>,
-    profil: u8,
-) -> laravel::Result<()> {
-    let Ok(id) = runtime.identifiant(machine) else { return Ok(()) };
-    let at = maintenant();
-    let valeur = json!({ "id": profil, "confirmed": true, "at": at });
-    // La commande est déjà partie : ne pas pouvoir le retenir ne doit pas la faire passer pour refusée.
-    if let Err(erreur) =
-        task::spawn_blocking(move || base.machine(id).definir_meta("activeProfile", &valeur, at)).await?
-    {
-        laravel::report(erreur);
-    }
-    Ok(())
 }
 
 fn repondre(programme: &str, envoi: Result<Envoi, Refus>) -> Response {

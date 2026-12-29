@@ -2,7 +2,9 @@
 #![allow(clippy::unwrap_used)]
 
 use coffeelink_core::parametres::{self, ReponseInvalide};
-use coffeelink_core::taches::{AServir, Attente, Etat, Evenement, FILE_MAX, File, Genre, Pas, Rang, Tache, VueFile};
+use coffeelink_core::taches::{
+    AServir, Attente, Etat, Evenement, FILE_MAX, File, Genre, Pas, Rang, Refusee, Tache, VueFile,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -104,7 +106,7 @@ fn jouer(file: &mut File, e: &mut Etape) -> String {
     }
     if e.servir {
         return match file.a_servir(e.a) {
-            AServir::Pas { tache, pas } => format!("{tache} {}", pas.nom),
+            AServir::Pas { tache, pas, .. } => format!("{tache} {}", pas.nom),
             AServir::Soutien(_) => "soutien".into(),
             AServir::Rien => "rien".into(),
         };
@@ -180,6 +182,9 @@ fn un_arret_annule_les_preparations_qui_ne_sont_pas_parties() {
     let mut file = File::default();
     file.enfiler(cafe("Servi"), 0).unwrap();
     assert!(matches!(file.a_servir(0), AServir::Pas { tache: "Servi", .. }));
+    // Le premier a fini de couler : le suivant peut être demandé.
+    file.etat_recu(false, 0);
+    file.etat_recu(true, 0);
     file.enfiler(cafe("En attente"), 0).unwrap();
     file.enfiler(commande("Allumer", Rang::Commande), 0).unwrap();
     file.enfiler(commande("Arrêt", Rang::Urgent), 1_000).unwrap();
@@ -350,10 +355,46 @@ fn une_commande_jamais_servie_n_a_pas_une_issue_inconnue() {
 }
 
 #[test]
+fn une_seule_boisson_a_la_fois() {
+    let mut file = File::default();
+    file.etat_recu(true, 0);
+    file.enfiler(cafe("Un"), 0).unwrap();
+    assert_eq!(file.enfiler(cafe("Deux"), 0), Err(Refusee::DejaEnPreparation));
+    file.a_servir(1_000);
+    // Encore au repos : elle n'a pas commencé, ce n'est pas qu'elle a fini.
+    file.etat_recu(true, 2_000);
+    assert_eq!(file.enfiler(cafe("Deux"), 2_000), Err(Refusee::DejaEnPreparation));
+    file.etat_recu(false, 5_000);
+    assert_eq!(file.enfiler(cafe("Deux"), 5_000), Err(Refusee::DejaEnPreparation));
+    file.etat_recu(true, 40_000);
+    file.enfiler(cafe("Deux"), 40_000).unwrap();
+}
+
+#[test]
+fn le_dernier_arret_et_la_derniere_boisson_restent_visibles() {
+    let mut file = File::default();
+    file.enfiler(cafe("Café"), 0).unwrap();
+    file.a_servir(0);
+    file.enfiler(arret(), 1_000).unwrap();
+    for i in 0..8 {
+        let pas = vec![Pas::new("p", Attente::Propriete, 8_000)];
+        file.enfiler(Tache::new(format!("Lecture {i}"), Rang::Lecture, Genre::Lecture, pas), 1_000).unwrap();
+    }
+    file.tic(1_000);
+    assert!(matches!(&file.tic(91_001)[..], [Evenement::Muette { .. }]));
+    let finies: Vec<_> = file.vue().finies.into_iter().map(|t| t.label).collect();
+    assert_eq!(finies.len(), 5);
+    assert!(finies.contains(&"Arrêt".into()) && finies.contains(&"Café".into()), "{finies:?}");
+}
+
+#[test]
 fn une_boisson_partie_n_est_jamais_dite_annulee() {
     let mut file = File::default();
     file.enfiler(cafe("Servi"), 0).unwrap();
     file.a_servir(0);
+    // Le premier a fini de couler : le suivant peut être demandé.
+    file.etat_recu(false, 0);
+    file.etat_recu(true, 0);
     file.enfiler(cafe("En attente"), 0).unwrap();
     assert_eq!(file.annuler(None, "écoute arrêtée", 1_000), 2);
     let etats: Vec<_> = file.vue().finies.iter().map(|t| (t.label.clone(), t.etat)).collect();

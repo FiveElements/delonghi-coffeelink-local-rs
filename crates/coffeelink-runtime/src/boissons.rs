@@ -25,7 +25,7 @@ pub struct Envoi {
 }
 
 impl Runtime {
-    /// Fait couler une boisson, une seule fois. Les réglages doivent avoir été vérifiés.
+    /// Fait couler une boisson, une seule fois, et refuse la suivante tant qu'elle n'a pas fini. Les réglages doivent avoir été vérifiés.
     ///
     /// # Errors
     ///
@@ -41,7 +41,8 @@ impl Runtime {
     ) -> Result<Envoi, Refus> {
         let trame = trame(boisson::trame(boisson, profil, Mode::Preparer, action, reglages))?;
         let suite = if action == Action::PreparerInverse { " (lait d'abord)" } else { "" };
-        let tache = tache(&format!("Préparer {nom}{suite}"), Rang::Commande, &trame, PRESENCE).qui_prepare(boisson);
+        let tache = tache(&format!("Préparer {nom}{suite}"), Rang::Commande, &trame, PRESENCE);
+        let tache = tache.qui_prepare(boisson).qui_impose(profil);
         self.envoyer(id, trame, tache)
     }
 
@@ -82,6 +83,7 @@ impl Runtime {
         // Redemander le même profil ne change rien : ces demandes peuvent se confondre.
         let tache = tache(&format!("Profil {profil}"), Rang::Commande, &trame, PRESENCE_PROFIL)
             .avec_cle(format!("profil:{profil}"))
+            .qui_impose(profil)
             .exclusive();
         self.envoyer(id, trame.to_vec(), tache)
     }

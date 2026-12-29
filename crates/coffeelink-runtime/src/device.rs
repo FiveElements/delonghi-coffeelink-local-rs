@@ -264,7 +264,7 @@ fn commande(connexion: &Connexion) -> Reponse {
     let reponse = connexion.machine().and_then(|machine| {
         machine.modifier(|e| {
             let demande = e.generation.propriete_demande();
-            let (charge, resume) = prochaine_commande(e, demande);
+            let (charge, resume) = prochaine_commande(&machine, e, demande);
             let session = e.session.as_mut()?;
             let corps = session.encapsuler(&charge);
             e.dernier_contact = Some(millis());
@@ -280,7 +280,7 @@ fn commande(connexion: &Connexion) -> Reponse {
     }
 }
 
-fn prochaine_commande(e: &mut EtatMachine, demande: &str) -> (String, Option<String>) {
+fn prochaine_commande(machine: &Machine, e: &mut EtatMachine, demande: &str) -> (String, Option<String>) {
     if e.session.is_none() {
         return ("{}".into(), None);
     }
@@ -302,11 +302,14 @@ fn prochaine_commande(e: &mut EtatMachine, demande: &str) -> (String, Option<Str
     e.commandes += 1;
     let numero = e.commandes;
     let (trame, resume) = match e.file.a_servir(millis()) {
-        AServir::Pas { tache, pas } => match &pas.attente {
+        AServir::Pas { tache, pas, profil } => match &pas.attente {
             Attente::Propriete => {
                 return (lecture_propriete(&pas.nom, numero), Some(format!("{tache} · {}", pas.nom)));
             }
             Attente::Reponse { trame, .. } | Attente::Fenetre { trame } => {
+                if let Some(profil) = profil {
+                    machine.deposer(Contenu::ProfilImpose(profil));
+                }
                 (trame.clone(), format!("{tache} · {}", pas.nom))
             }
         },
