@@ -2,6 +2,8 @@
 
 use coffeelink_runtime::Runtime;
 use coffeelink_store::Base;
+use diesel::connection::SimpleConnection as _;
+use diesel::{Connection as _, SqliteConnection};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -268,4 +270,16 @@ async fn le_journal_se_lit_par_la_suite(app: Application) {
     assert_eq!((&suite["complet"], suite["lignes"].as_array().unwrap().len()), (&json!(false), 1));
     let perdu = appeler(&app, &jeton, "get_journal", json!({ "depuis": 9_999_999 })).await.unwrap();
     assert_eq!(perdu["complet"], true);
+}
+
+#[laravel::test]
+async fn un_usage_qui_ne_se_note_pas_n_empeche_pas_l_acces() {
+    let dossier = tempfile::tempdir().unwrap();
+    let chemin = dossier.path().join("lan-server.db").to_str().unwrap().to_owned();
+    let app = app::testing::configure().with_env("DATABASE_FILE", chemin.clone()).create();
+    let (_, jeton) = creer(&app, json!(["statut:lecture"])).await;
+    let panne = "CREATE TRIGGER panne BEFORE UPDATE ON mcp_tokens BEGIN SELECT RAISE(ABORT, 'panne'); END";
+    SqliteConnection::establish(&chemin).unwrap().batch_execute(panne).unwrap();
+    assert!(!outils(&app, &jeton).await.is_empty());
+    assert_eq!(app.resolve::<Base>().await.jetons().unwrap()[0].utilise, None);
 }

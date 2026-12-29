@@ -23,6 +23,9 @@ pub const CATEGORIES: [(&str, &[&str]); 7] = [
     ("reglages", TOUT),
 ];
 
+/// La date du dernier usage est indicative : au plus une écriture par minute.
+const PAS_USAGE: i64 = 60_000;
+
 /// 62 signes possibles à chaque place : plus de 250 bits.
 const LONGUEUR: usize = 43;
 
@@ -51,7 +54,12 @@ pub fn ouvrir(base: &Base, jeton: &str, at: i64) -> Result<Option<Vec<String>>> 
     let Some(connu) = base.jeton_par_empreinte(&empreinte(jeton))?.filter(|j| j.revoque.is_none()) else {
         return Ok(None);
     };
-    base.noter_usage_jeton(connu.id, at)?;
+    // Une horloge qui a reculé compte comme un nouvel usage.
+    if connu.utilise.is_none_or(|le| !(0..PAS_USAGE).contains(&at.saturating_sub(le)))
+        && let Err(erreur) = base.noter_usage_jeton(connu.id, at)
+    {
+        laravel::report(erreur);
+    }
     Ok(Some(portees(&connu)))
 }
 
@@ -73,7 +81,7 @@ mod tests {
 
     use coffeelink_store::Base;
 
-    use super::{creer, empreinte, ouvrir, portee_valide};
+    use super::{PAS_USAGE, creer, empreinte, ouvrir, portee_valide};
 
     #[test]
     fn l_empreinte_est_celle_de_node() {
@@ -100,6 +108,10 @@ mod tests {
         assert_eq!(ouvrir(&base, "autre", 2).unwrap(), None);
         assert_eq!(ouvrir(&base, jeton, 2).unwrap(), Some(vec!["grains:lecture".into()]));
         assert_eq!(base.jetons().unwrap()[0].utilise, Some(2));
+        for (at, note) in [(2 + PAS_USAGE - 1, 2), (2 + PAS_USAGE, 2 + PAS_USAGE), (3, 3), (2, 2)] {
+            assert!(ouvrir(&base, jeton, at).unwrap().is_some());
+            assert_eq!(base.jetons().unwrap()[0].utilise, Some(note), "usage à {at}");
+        }
         assert!(base.revoquer_jeton(cree["id"].as_i64().unwrap(), 3).unwrap());
         assert_eq!(ouvrir(&base, jeton, 4).unwrap(), None);
         assert_eq!(base.jetons().unwrap()[0].utilise, Some(2), "un refus n'est pas un usage");

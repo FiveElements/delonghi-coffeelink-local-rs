@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 
 use coffeelink_store::Base;
 use laravel::http::client::{self, Request};
+use laravel::http::middleware::Timeout;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -226,6 +227,19 @@ async fn une_session_refusee_est_oubliee_mais_pas_sur_une_panne(app: Application
         app.post("/api/lankey").json(json!({})).await.assert_status(502);
         assert_eq!(app.get("/api/cloudsession").await.json()["set"], true);
     }
+    // Un service en panne, saturé ou qui bafouille ne juge pas la session.
+    let erreur = json!({ "error": "indisponible" });
+    for panne in [
+        client::response().status(500).json(erreur.clone()),
+        client::response().status(503).body("<html>"),
+        client::response().status(429).json(erreur),
+        client::response().status(200).body("<html>"),
+        client::response().status(200).json(json!({})),
+    ] {
+        let _cloud = client::fake().with("*", panne);
+        app.post("/api/lankey").json(json!({})).await.assert_status(502);
+        assert_eq!(app.get("/api/cloudsession").await.json()["set"], true);
+    }
     let refus = client::response().status(401).json(json!({ "error": "renouvellement-fictif is not found" }));
     let _cloud = client::fake().with("*", refus);
     let r = app.post("/api/lankey").json(json!({})).await;
@@ -233,6 +247,31 @@ async fn une_session_refusee_est_oubliee_mais_pas_sur_une_panne(app: Application
     assert_eq!(r.json()["needsCredentials"], true);
     assert_eq!(app.get("/api/cloudsession").await.json()["set"], false);
     aucun_secret(&app).await;
+}
+
+/// Une machine qui met plus de temps à répondre que n'en ont les requêtes ordinaires.
+fn lente() -> Application {
+    let ecouteur = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = ecouteur.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for flux in ecouteur.incoming() {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            drop(flux);
+        }
+    });
+    let app = app::testing::configure().with_env("MACHINE_PORT", port.to_string());
+    app.with_middleware(|middleware, _| {
+        middleware.append(Timeout::after(500.milliseconds()));
+    })
+    .create()
+}
+
+#[laravel::test(app = lente)]
+async fn la_recherche_de_la_cle_a_plus_de_temps_que_le_reste(app: Application) {
+    app.post("/api/machine").json(json!({ "ip": "127.0.0.1" })).await.assert_status(503);
+    let r = app.post("/api/lankey").json(json!({})).await;
+    r.assert_status(502);
+    assert!(r.json()["error"].as_str().unwrap().contains("n'a pas répondu"));
 }
 
 #[laravel::test(app = imposee)]
