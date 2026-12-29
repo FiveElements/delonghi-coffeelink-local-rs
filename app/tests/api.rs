@@ -68,3 +68,20 @@ async fn une_demande_de_compteurs_mal_formee_ne_part_jamais(app: Application) {
         app.post("/api/stats?machine=m9").json(corps).await.assert_status(404);
     }
 }
+
+#[laravel::test]
+async fn les_erreurs_du_framework_disent_aussi_error(app: Application) {
+    for (reponse, statut) in [
+        (app.post("/api/stats").json(json!({ "ids": [70_000] })).await, 422),
+        (app.post("/api/beanadapt/save").json(json!({ "name": "x".repeat(70_000) })).await, 413),
+        (app.get("/api/inconnue").await, 404),
+    ] {
+        reponse.assert_status(statut);
+        let corps = reponse.json();
+        assert!(corps["message"].as_str().is_some_and(|m| !m.is_empty()));
+        assert_eq!(corps["error"], corps["message"]);
+        assert_eq!(corps["errors"].is_object(), statut == 422);
+    }
+    let page = app.get("/inconnue").await;
+    assert!(page.header("content-type").unwrap().starts_with("text/html"), "les pages gardent la leur");
+}

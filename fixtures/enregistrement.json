@@ -1,0 +1,327 @@
+[
+ {
+  "sorte": "synchro",
+  "lectures": [
+   {
+    "nom": "d260_beansystem_sync_par",
+    "valeur": "0C+hDwH0AAAALAAAGNsAACNiAAAkVAAAAAMAAAAHAAAAAAAAAAAAAAAAAAAAAB/3",
+    "at": 1700000000000
+   }
+  ],
+  "lignes": {
+   "props": [
+    [
+     "d260_beansystem_sync_par",
+     1700000000000,
+     "beanSync",
+     {
+      "selected": 3,
+      "ecoulementMs": 9058,
+      "espressos": 7,
+      "mots": [
+       44,
+       6363,
+       9058,
+       9300,
+       3,
+       7,
+       0,
+       0,
+       0,
+       0
+      ],
+      "hex": "d0 2f a1 0f 01 f4 00 00 00 2c 00 00 18 db 00 00 23 62 00 00 24 54 00 00 00 03 00 00 00 07 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 1f f7"
+     }
+    ]
+   ],
+   "grains": [],
+   "meta": [
+    [
+     "importedAt",
+     1700000000000,
+     1700000000000
+    ]
+   ]
+  }
+ },
+ {
+  "sorte": "grain",
+  "lectures": [
+   {
+    "nom": "d252_beansystem_2",
+    "valeur": "0DS6DwIATQBhAGkAcwBvAG4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAMCAAEBh2g=",
+    "at": 1700000000000
+   }
+  ],
+  "lignes": {
+   "props": [
+    [
+     "d252_beansystem_2",
+     1700000000000,
+     "beanSystem",
+     {
+      "index": 2,
+      "hex": "d0 34 ba 0f 02 00 4d 00 61 00 69 00 73 00 6f 00 6e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 03 02 00 01 01 87 68"
+     }
+    ]
+   ],
+   "grains": [
+    [
+     2,
+     1700000000000,
+     {
+      "index": 2,
+      "name": "Maison",
+      "grinder": 4,
+      "temperature": 3,
+      "aroma": 2,
+      "visible": true,
+      "active": true,
+      "hex": "d0 34 ba 0f 02 00 4d 00 61 00 69 00 73 00 6f 00 6e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 03 02 00 01 01 87 68",
+      "at": 1700000000000
+     }
+    ]
+   ],
+   "meta": [
+    [
+     "importedAt",
+     1700000000000,
+     1700000000000
+    ]
+   ]
+  }
+ },
+ {
+  "sorte": "sommes",
+  "lectures": [
+   {
+    "nom": "d272_checksums",
+    "valeur": "0A2jDwABAAIAAwAE088=",
+    "at": 1700000000000
+   },
+   {
+    "nom": "d272_checksums",
+    "valeur": "0A2jDwABAAkAAwAFLxE=",
+    "at": 1700000000001
+   }
+  ],
+  "lignes": {
+   "props": [],
+   "grains": [],
+   "meta": [
+    [
+     "checksums",
+     {
+      "at": 1700000000001,
+      "size": 2,
+      "profiles": {
+       "1": 1,
+       "2": 9
+      },
+      "customRecipes": 3,
+      "names": 5,
+      "hex": "d0 0d a3 0f 00 01 00 09 00 03 00 05 2f 11"
+     },
+     1700000000001
+    ],
+    [
+     "checksumsPrev",
+     {
+      "at": 1700000000000,
+      "size": 2,
+      "profiles": {
+       "1": 1,
+       "2": 2
+      },
+      "customRecipes": 3,
+      "names": 4,
+      "hex": "d0 0d a3 0f 00 01 00 02 00 03 00 04 d3 cf"
+     },
+     1700000000001
+    ],
+    [
+     "importedAt",
+     1700000000001,
+     1700000000001
+    ]
+   ]
+  }
+ },
+ {
+  "sorte": "reglages",
+  "lectures": [
+   {
+    "nom": "d280_machine_sett",
+    "valeur": "0AuVDwA/AAAAFLs6",
+    "at": 1700000000000
+   },
+   {
+    "nom": "d281_machine_sett",
+    "valeur": "0AuVDwA9AAAAAo1O",
+    "at": 1700000000001
+   }
+  ],
+  "lignes": {
+   "props": [
+    [
+     "d280_machine_sett",
+     1700000000000,
+     "settings",
+     {
+      "entries": [
+       {
+        "addr": 63,
+        "value": 20
+       }
+      ],
+      "hex": "d0 0b 95 0f 00 3f 00 00 00 14 bb 3a"
+     }
+    ],
+    [
+     "d281_machine_sett",
+     1700000000001,
+     "settings",
+     {
+      "entries": [
+       {
+        "addr": 61,
+        "value": 2
+       }
+      ],
+      "hex": "d0 0b 95 0f 00 3d 00 00 00 02 8d 4e"
+     }
+    ]
+   ],
+   "grains": [],
+   "meta": [
+    [
+     "importedAt",
+     1700000000001,
+     1700000000001
+    ],
+    [
+     "reglages",
+     {
+      "61": {
+       "value": 2,
+       "at": 1700000000001,
+       "source": "propriété"
+      },
+      "63": {
+       "value": 20,
+       "at": 1700000000000,
+       "source": "propriété"
+      }
+     },
+     1700000000001
+    ]
+   ]
+  }
+ },
+ {
+  "sorte": "trame",
+  "lectures": [
+   {
+    "nom": "data_response",
+    "valeur": "0AuVDwA9AAAAAo1O",
+    "at": 1700000000000
+   }
+  ],
+  "lignes": {
+   "props": [],
+   "grains": [],
+   "meta": [
+    [
+     "reglages",
+     {
+      "61": {
+       "value": 2,
+       "at": 1700000000000,
+       "source": "trame 0x95"
+      }
+     },
+     1700000000000
+    ]
+   ]
+  }
+ },
+ {
+  "sorte": "ordre",
+  "lectures": [
+   {
+    "nom": "d261_1_rec_priority",
+    "valeur": "0AmoDwEHAcjt0g==",
+    "at": 1700000000000
+   }
+  ],
+  "lignes": {
+   "props": [
+    [
+     "d261_1_rec_priority",
+     1700000000000,
+     "priority",
+     {
+      "profileId": 1,
+      "beverageIds": [
+       7,
+       1,
+       200
+      ],
+      "hex": "d0 09 a8 0f 01 07 01 c8 ed d2"
+     }
+    ]
+   ],
+   "grains": [],
+   "meta": [
+    [
+     "importedAt",
+     1700000000000,
+     1700000000000
+    ]
+   ]
+  }
+ },
+ {
+  "sorte": "modele",
+  "lectures": [
+   {
+    "nom": "d270_serialnumber",
+    "valeur": "AAAAAAAANzE3MDcyRklDVElGMDAwMDAxMg==",
+    "at": 1700000000000
+   }
+  ],
+  "lignes": {
+   "props": [
+    [
+     "d270_serialnumber",
+     1700000000000,
+     "serialNumber",
+     {
+      "serial": "717072FICTIF0000012",
+      "machineName": "D1707212",
+      "modelKey": "17072",
+      "hex": "00 00 00 00 00 00 37 31 37 30 37 32 46 49 43 54 49 46 30 30 30 30 30 31 32"
+     }
+    ]
+   ],
+   "grains": [],
+   "meta": [
+    [
+     "importedAt",
+     1700000000000,
+     1700000000000
+    ],
+    [
+     "model",
+     {
+      "key": "17072",
+      "serial": "717072FICTIF0000012",
+      "machineName": "D1707212",
+      "at": 1700000000000
+     },
+     1700000000000
+    ]
+   ]
+  }
+ }
+]
