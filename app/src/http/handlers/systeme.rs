@@ -15,6 +15,7 @@ use super::boissons::rendre;
 use super::{Cible, charger, erreur, refuser};
 use crate::config::coffeelink::Impose;
 use crate::parc::{Parc, source_cle};
+use crate::version;
 
 /// Relevé figé d'un module, sans donnée propre à un appareil.
 const FICHE_APPAREIL: &str = include_str!("../../fiche-appareil.json");
@@ -25,7 +26,7 @@ const PROPRIETES_MAX: usize = 64;
 const NOM_MAX: usize = 64;
 
 pub async fn page(runtime: Inject<Runtime>) -> Page {
-    inertia::render("Systeme", props! { vue => runtime.vue() })
+    inertia::render("Systeme", props! { vue => runtime.vue(), serveur => version::decrire() })
 }
 
 /// Ce que la base sait en plus des boissons.
@@ -94,6 +95,7 @@ pub async fn show(
     });
 
     Ok(Json(json!({
+        "server": version::decrire(),
         "deviceSheet": serde_json::from_str::<Value>(FICHE_APPAREIL)?,
         "model": modele,
         "identification": identification,

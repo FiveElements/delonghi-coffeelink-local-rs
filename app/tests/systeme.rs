@@ -85,6 +85,7 @@ async fn la_fiche_ne_contient_aucun_secret() {
     assert_eq!((&corps["local"]["reachable"], &corps["model"]["fallback"]), (&json!(false), &json!(true)));
     assert_eq!((&corps["storage"]["schemaVersion"], &corps["storage"]["synchronous"]), (&json!(4), &json!(2)));
     assert_eq!(corps["storage"]["perMachine"]["m1"]["props"], 0);
+    assert_eq!(corps["server"]["version"], env!("CARGO_PKG_VERSION"));
     app.get("/api/system?machine=m9").await.assert_status(404);
     let ota = app.get("/api/ota").await.json();
     assert_eq!((&ota["last"], &ota["lanRequests"]), (&Value::Null, &json!([])));

@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 
 import type { Ligne } from '../etat';
-import { filtrer, hexa, nomsSaisis } from './donnees';
+import { filtrer, hexa, libelleVersion, nomsSaisis } from './donnees';
 
 const ligne = (id: number, sens: Ligne['sens'], sujet: string, resume: string): Ligne => ({
     id,
@@ -24,6 +24,11 @@ test('le journal se filtre par sens et par texte', () => {
 test('les noms saisis se séparent et ne se répètent pas', () => {
     expect(nomsSaisis(' d001_a, d002_b\nd001_a ')).toEqual(['d001_a', 'd002_b']);
     expect(nomsSaisis('  ')).toEqual([]);
+});
+
+test('le commit ne se montre que s’il est connu', () => {
+    expect(libelleVersion({ version: '1.2.3', commit: '0123456' })).toBe('Version 1.2.3 (commit 0123456)');
+    expect(libelleVersion({ version: '1.2.3', commit: null })).toBe('Version 1.2.3');
 });
 
 test('une somme garde ses quatre chiffres', () => {

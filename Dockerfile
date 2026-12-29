@@ -27,6 +27,8 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
 COPY app/ app/
+# Montré par la page Système. Sans lui (compilation à la main), la page ne donne que la version.
+ARG COFFEELINK_COMMIT=
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target,id=target-$TARGETARCH \
     cargo build --release --locked -p coffeelink --target "$(cat /cible)" \

@@ -93,6 +93,15 @@ export interface EtatSommes {
     changed: string[];
 }
 
+/** Le serveur lui-même. `commit` manque à une compilation locale. */
+export interface Serveur {
+    version: string;
+    commit: string | null;
+}
+
+export const libelleVersion = ({ version, commit }: Serveur) =>
+    commit ? `Version ${version} (commit ${commit})` : `Version ${version}`;
+
 export const hexa = (v: number) => `0x${v.toString(16).padStart(4, '0')}`;
 
 export type Sens = Ligne['sens'] | 'tous';
