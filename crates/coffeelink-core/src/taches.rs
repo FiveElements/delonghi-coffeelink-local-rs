@@ -41,6 +41,14 @@ pub const DELAI_PROPRIETE: u64 = 8_000;
 pub const DELAI_REPONSE: u64 = 12_000;
 /// Sans aucun contact pendant ce temps, la machine est muette et toute la file est abandonnée.
 pub const DELAI_MUET: u64 = 25_000;
+/// Le même délai quand la machine répond sans venir, ou quand un arrêt attend : relevé sur une ECAM
+/// réelle, elle refuse parfois les annonces 35 s, puis revient d'elle-même.
+pub const DELAI_REFUS: u64 = 90_000;
+/// Un arrêt est redit, une visite sur deux : perdu, il laisserait couler. Moins souvent si rien ne coule.
+const ENVOIS_ARRET: u32 = 3;
+const ENVOIS_ARRET_SI_COULE: u32 = 6;
+/// Avant cela, un « repos » peut dater d'avant la boisson qu'on arrête.
+const REPOS_CREDIBLE: u64 = 5_000;
 /// Au-delà, on refuse plutôt que de gonfler sans fin.
 pub const FILE_MAX: usize = 32;
 const FINIES_GARDEES: usize = 5;
@@ -118,6 +126,16 @@ pub struct Tache {
     repetitions: u32,
     coupee_par: Option<String>,
     preparation: Option<u8>,
+    /// Un arrêt : passe devant tout, se redit, et n'est réussi que si la machine revient au repos.
+    arret: bool,
+    envois: u32,
+    premier_envoi: Option<u64>,
+    /// La dernière visite a servi l'arrêt : la suivante demande l'état.
+    vient_de_partir: bool,
+    /// Ce qui tient la présence à la place de la demande d'état.
+    soutien: Option<String>,
+    /// Remplace les demandes du même genre qui ne sont pas parties : le dernier choix l'emporte.
+    exclusive: bool,
 }
 
 impl Tache {
@@ -140,12 +158,33 @@ impl Tache {
             repetitions: 1,
             coupee_par: None,
             preparation: None,
+            arret: false,
+            envois: 0,
+            premier_envoi: None,
+            vient_de_partir: false,
+            soutien: None,
+            exclusive: false,
         }
     }
 
     /// Fait couler cette boisson : un arrêt l'annule si elle n'est pas encore partie.
     pub fn qui_prepare(mut self, boisson: u8) -> Self {
         self.preparation = Some(boisson);
+        self
+    }
+
+    pub fn qui_arrete(mut self) -> Self {
+        self.arret = true;
+        self
+    }
+
+    pub fn avec_soutien(mut self, trame: Option<String>) -> Self {
+        self.soutien = trame;
+        self
+    }
+
+    pub fn exclusive(mut self) -> Self {
+        self.exclusive = true;
         self
     }
 
@@ -177,6 +216,13 @@ impl Tache {
 
     fn est_partie(&self) -> bool {
         self.pas.iter().any(|p| p.etat != EtatPas::Attente)
+    }
+
+    /// L'arrêt doit-il être redit à cette visite ?
+    fn a_redire(&mut self, coule: bool) -> bool {
+        let plafond = if coule { ENVOIS_ARRET_SI_COULE } else { ENVOIS_ARRET };
+        let servi = matches!(self.pas_courant(), Some(Pas { etat: EtatPas::Servi { .. }, .. }));
+        self.arret && servi && self.envois < plafond && !std::mem::take(&mut self.vient_de_partir)
     }
 
     fn franchir(&mut self) {
@@ -259,8 +305,8 @@ pub enum AServir<'a> {
         tache: &'a str,
         pas: &'a Pas,
     },
-    /// Le pas est parti : tenir la présence sans rien changer sur la machine.
-    Soutien,
+    /// Le pas est parti : tenir la présence, avec cette trame s'il y en a une.
+    Soutien(Option<&'a str>),
     Rien,
 }
 
@@ -296,6 +342,10 @@ pub struct File {
     liste: Vec<Tache>,
     finies: VecDeque<Tache>,
     dernier_contact: u64,
+    /// La machine a répondu, sans venir pour autant.
+    dernier_signe: Option<u64>,
+    /// Le dernier état reçu dit-il la machine au repos, et quand ?
+    repos: Option<(bool, u64)>,
 }
 
 impl File {
@@ -329,6 +379,27 @@ impl File {
     ///
     /// File pleine, sauf pour un arrêt : c'est le seul geste qui agit sur une machine qui coule.
     pub fn enfiler(&mut self, mut tache: Tache, maintenant: u64) -> Result<Enfilee, FilePleine> {
+        if tache.rang == Rang::Urgent {
+            // Une boisson demandée juste avant coulerait sinon juste après l'arrêt.
+            while let Some(i) = self.liste.iter().position(|t| t.preparation.is_some() && !t.est_partie()) {
+                self.finir(i, Etat::Annulee, Some(format!("annulée par « {} »", tache.libelle)), maintenant);
+            }
+        }
+        if tache.arret
+            && let Some(i) = self.liste.iter().position(|t| t.arret)
+        {
+            // Redemandé : il repart tout de suite, au lieu d'attendre la fin du premier.
+            let t = &mut self.liste[i];
+            (t.pas, t.courant, t.faits, t.envois, t.premier_envoi) = (tache.pas, 0, 0, 0, None);
+            t.demarree = t.demarree.map(|_| maintenant);
+            let numero = t.numero;
+            return Ok(self.enfilee(numero, true));
+        }
+        if tache.exclusive {
+            while let Some(i) = self.liste.iter().position(|t| t.exclusive && t.cle != tache.cle && !t.est_partie()) {
+                self.finir(i, Etat::Annulee, Some(format!("remplacée par « {} »", tache.libelle)), maintenant);
+            }
+        }
         let jumelle = tache
             .cle
             .as_ref()
@@ -345,12 +416,6 @@ impl File {
         }
         if tache.rang != Rang::Urgent && self.liste.len() >= FILE_MAX {
             return Err(FilePleine);
-        }
-        if tache.rang == Rang::Urgent {
-            // Une boisson demandée juste avant coulerait sinon juste après l'arrêt.
-            while let Some(i) = self.liste.iter().position(|t| t.preparation.is_some() && !t.est_partie()) {
-                self.finir(i, Etat::Annulee, Some(format!("annulée par « {} »", tache.libelle)), maintenant);
-            }
         }
         self.sequence += 1;
         tache.numero = self.sequence;
@@ -369,11 +434,19 @@ impl File {
         self.reclasser();
         let Some(tete) = self.liste.first_mut() else { return AServir::Rien };
         demarrer(tete, maintenant);
+        let coule = matches!(self.repos, Some((false, a)) if tete.premier_envoi.is_some_and(|envoi| a >= envoi));
+        let redire = tete.a_redire(coule);
         let Some(pas) = tete.pas.get_mut(tete.courant) else { return AServir::Rien };
-        if pas.etat != EtatPas::Attente {
-            return AServir::Soutien;
+        if pas.etat == EtatPas::Attente {
+            pas.etat = EtatPas::Servi { a: maintenant };
+        } else if !redire {
+            return AServir::Soutien(tete.soutien.as_deref());
         }
-        pas.etat = EtatPas::Servi { a: maintenant };
+        if tete.arret {
+            tete.envois += 1;
+            tete.premier_envoi.get_or_insert(maintenant);
+            tete.vient_de_partir = true;
+        }
         AServir::Pas { tache: &tete.libelle, pas }
     }
 
@@ -405,6 +478,25 @@ impl File {
         self.dernier_contact = maintenant;
     }
 
+    /// La machine a répondu à notre annonce, même pour la refuser : elle n'est pas éteinte.
+    pub fn signe(&mut self, maintenant: u64) {
+        self.dernier_signe = Some(maintenant);
+    }
+
+    /// La machine a donné son état : c'est la seule preuve qu'un arrêt a porté.
+    pub fn etat_recu(&mut self, au_repos: bool, maintenant: u64) {
+        self.repos = Some((au_repos, maintenant));
+        if au_repos
+            && let Some(tete) = self.liste.first_mut()
+            && tete.arret
+            && tete.envois > 1
+            && tete.pas_courant().is_some()
+            && tete.premier_envoi.is_some_and(|envoi| maintenant.saturating_sub(envoi) >= REPOS_CREDIBLE)
+        {
+            tete.franchir();
+        }
+    }
+
     /// Fait passer le temps : échéances, reprises, fins, machine muette.
     ///
     /// Ne juge que la tête : une tâche suspendue ne doit pas mourir d'une attente imposée. À appeler
@@ -415,7 +507,9 @@ impl File {
         demarrer(tete, maintenant);
 
         let depuis = tete.demarree.unwrap_or(0).max(self.dernier_contact);
-        if maintenant.saturating_sub(depuis) > DELAI_MUET {
+        let vivante = self.dernier_signe.is_some_and(|a| maintenant.saturating_sub(a) <= DELAI_MUET);
+        let patience = if vivante || tete.arret { DELAI_REFUS } else { DELAI_MUET };
+        if maintenant.saturating_sub(depuis) > patience {
             let (id, libelle, restantes) = (tete.id(), tete.libelle.clone(), self.liste.len() - 1);
             self.finir(0, Etat::Echouee, Some("muette".into()), maintenant);
             self.annuler(None, "muette", maintenant);
@@ -427,6 +521,26 @@ impl File {
             let EtatPas::Servi { a } = pas.etat else { return evenements };
             if maintenant.saturating_sub(a) <= pas.delai {
                 return evenements;
+            }
+            if tete.arret {
+                let depuis_l_envoi =
+                    self.repos.filter(|(_, recu)| tete.premier_envoi.is_some_and(|envoi| *recu >= envoi));
+                let motif = match depuis_l_envoi {
+                    Some((true, _)) => None,
+                    Some((false, _)) => Some("la machine ne s'est pas dite au repos"),
+                    None => Some("la machine n'a pas confirmé"),
+                };
+                if let Some(motif) = motif {
+                    let (id, libelle, faits) = (tete.id(), tete.libelle.clone(), tete.faits);
+                    self.finir(0, Etat::Echouee, Some(motif.into()), maintenant);
+                    return vec![Evenement::Finie {
+                        id,
+                        libelle,
+                        etat: Etat::Echouee,
+                        faits,
+                        motif: Some(motif.into()),
+                    }];
+                }
             }
             let (id, nom) = (format!("t{}", tete.numero), pas.nom.clone());
             if matches!(pas.attente, Attente::Fenetre { .. }) {
@@ -453,13 +567,30 @@ impl File {
     }
 
     /// Annule une tâche, ou toutes. Elles rejoignent les terminées avec leur motif.
+    ///
+    /// Une boisson déjà partie n'est pas annulée pour autant : elle coule peut-être, et le dit.
     pub fn annuler(&mut self, id: Option<&str>, motif: &str, maintenant: u64) -> usize {
-        let mut annulees = 0;
-        while let Some(i) = self.liste.iter().position(|t| id.is_none_or(|id| t.id() == id)) {
-            self.finir(i, Etat::Annulee, Some(motif.into()), maintenant);
-            annulees += 1;
+        self.retirer(|t| id.is_none_or(|id| t.id() == id), motif, maintenant)
+    }
+
+    /// Annule tout, sauf un arrêt : il protège quelqu'un, et finit de lui-même.
+    pub fn annuler_sauf_arret(&mut self, motif: &str, maintenant: u64) -> usize {
+        self.retirer(|t| !t.arret, motif, maintenant)
+    }
+
+    fn retirer(&mut self, convient: impl Fn(&Tache) -> bool, motif: &str, maintenant: u64) -> usize {
+        let mut retirees = 0;
+        while let Some(i) = self.liste.iter().position(&convient) {
+            let t = &self.liste[i];
+            let (etat, motif) = match (t.preparation.is_some() && t.est_partie(), &t.coupee_par) {
+                (false, _) => (Etat::Annulee, motif.into()),
+                (true, Some(arret)) => (Etat::Interrompue, format!("coupée par « {arret} »")),
+                (true, None) => (Etat::Echouee, format!("déjà envoyée, suivi abandonné ({motif})")),
+            };
+            self.finir(i, etat, Some(motif), maintenant);
+            retirees += 1;
         }
-        annulees
+        retirees
     }
 
     /// Annule ce qui agirait sur la machine et n'est pas parti. Les lectures et les arrêts restent.
@@ -475,10 +606,10 @@ impl File {
     }
 
     /// Place une tâche devant la première de rang plus faible — jamais devant une tête en vol, dont
-    /// la réponse pourrait alors être attribuée à l'intruse.
+    /// la réponse pourrait alors être attribuée à l'intruse. Sauf un arrêt, qui n'attend aucune réponse.
     fn placer(&mut self, tache: Tache) {
         let tete = self.liste.first().map(|t| t.numero);
-        let debut = usize::from(self.liste.first().is_some_and(Tache::en_vol));
+        let debut = usize::from(!tache.arret && self.liste.first().is_some_and(Tache::en_vol));
         let i = self.liste.iter().skip(debut).position(|t| t.rang > tache.rang);
         self.liste.insert(i.map_or(self.liste.len(), |i| i + debut), tache);
         self.ceder(tete);

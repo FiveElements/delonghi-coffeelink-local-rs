@@ -212,10 +212,9 @@ pub(super) async fn transferer(
     runtime: &Runtime,
     base: Inject<Base>,
     machine: Option<&str>,
-    recette: Option<&str>,
-    numero: Option<u8>,
-    profil: Option<u8>,
+    demande: &super::commande::Demande,
 ) -> laravel::Result<Response> {
+    let (recette, numero, profil) = (demande.recipe_id.as_deref(), demande.slot, demande.profile_id);
     let lu = match charger(runtime, base.clone(), machine).await? {
         Ok(lu) => lu,
         Err(refus) => return Ok(refus),
@@ -224,6 +223,9 @@ pub(super) async fn transferer(
     let Some(recette) = recettes.into_iter().find(|r| Some(r.id.as_str()) == recette) else {
         return Ok(erreur(StatusCode::NOT_FOUND, "recette inconnue"));
     };
+    if let Some(refus) = super::recettes::changee(&recette, demande.recipe_updated_at) {
+        return Ok(refus);
+    }
     let ecrire = || {
         modele_connu(&lu)?;
         pas_une_striker(runtime, machine)?;

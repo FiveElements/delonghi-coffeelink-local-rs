@@ -126,7 +126,17 @@ async fn ecrire(
     f: impl FnOnce(&coffeelink_store::DonneesMachine<'_>) -> coffeelink_store::Result<()> + Send + 'static,
 ) -> laravel::Result<()> {
     let Ok(id) = runtime.identifiant(machine) else { return Ok(()) };
-    Ok(task::spawn_blocking(move || f(&base.machine(id))).await??)
+    let machine = id.clone();
+    task::spawn_blocking(move || f(&base.machine(id))).await??;
+    // Les autres écrans ouverts relisent leurs recettes.
+    runtime.signaler_enregistrement(&machine);
+    Ok(())
+}
+
+/// Le refus à rendre si la recette n'est plus celle que l'interface a montrée.
+pub(super) fn changee(recette: &Recette, montree: Option<i64>) -> Option<Response> {
+    let message = "cette recette vient d'être modifiée ailleurs : la relire avant de confirmer";
+    montree.is_some_and(|at| at != recette.at).then(|| erreur(StatusCode::CONFLICT, message))
 }
 
 /// La boisson, le profil et les réglages d'une recette. `None` plutôt qu'une recette à moitié lue.

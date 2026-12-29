@@ -181,3 +181,20 @@ fn un_ingredient_ne_se_retire_que_si_la_machine_le_permet() {
     boisson::verifier(perso, 1, 5, Some(&bornes), &marquee).unwrap();
     boisson::verifier(mug, 1, 5, Some(&bornes), &marquee).unwrap_err();
 }
+
+#[test]
+fn le_lait_d_abord_vaut_aussi_quand_la_demande_le_tait() {
+    let c = catalogue(None);
+    let boisson = |id| c.boisson(id).unwrap();
+    let borne = |def| [Borne { info: info(12), min: 0, def, max: 1 }];
+    let action =
+        |id, bornes: Option<&[Borne]>, reglages: &[Reglage]| Action::de_preparation(boisson(id), bornes, reglages);
+    for id in [10, 15, 24, 25] {
+        assert_eq!(action(id, None, &[]), Action::PreparerInverse, "boisson {id}, bornes jamais lues");
+    }
+    assert_eq!(action(7, None, &[]), Action::Preparer);
+    // Ce que la machine déclare l'emporte, et ce qu'on demande l'emporte sur tout.
+    assert_eq!(action(7, Some(&borne(1)), &[]), Action::PreparerInverse);
+    assert_eq!(action(10, Some(&borne(0)), &[]), Action::Preparer);
+    assert_eq!(action(7, Some(&borne(1)), &[Reglage { id: 12, value: 0 }]), Action::Preparer);
+}

@@ -105,7 +105,7 @@ fn jouer(file: &mut File, e: &mut Etape) -> String {
     if e.servir {
         return match file.a_servir(e.a) {
             AServir::Pas { tache, pas } => format!("{tache} {}", pas.nom),
-            AServir::Soutien => "soutien".into(),
+            AServir::Soutien(_) => "soutien".into(),
             AServir::Rien => "rien".into(),
         };
     }
@@ -189,13 +189,149 @@ fn une_commande_servie_n_est_jamais_renvoyee() {
     file.enfiler(commande("Café", Rang::Commande), 0).unwrap();
     assert!(matches!(file.a_servir(0), AServir::Pas { .. }));
     for a in (2_000..=74_000).step_by(2_000) {
-        assert_eq!(file.a_servir(a), AServir::Soutien);
+        assert_eq!(file.a_servir(a), AServir::Soutien(None));
         assert_eq!(file.tic(a), []);
         file.contact(a);
     }
     let fin = file.tic(75_001);
     assert!(matches!(&fin[..], [Evenement::Finie { etat: Etat::Faite, .. }]), "{fin:?}");
     assert_eq!(file.a_servir(76_000), AServir::Rien);
+}
+
+fn cafe(nom: &str) -> Tache {
+    commande(nom, Rang::Commande).qui_prepare(1)
+}
+
+fn arret() -> Tache {
+    let fenetre = Pas::new("Arrêt", Attente::Fenetre { trame: "AAA=".into() }, 30_000);
+    Tache::new("Arrêt", Rang::Urgent, Genre::Commande, vec![fenetre]).qui_arrete()
+}
+
+fn lecture() -> Tache {
+    Tache::new("Lecture", Rang::Lecture, Genre::Lecture, vec![Pas::new("p", Attente::Propriete, 8_000)])
+}
+
+/// Fait venir la machine toutes les 2,5 s, et compte les arrêts servis.
+fn visiter(file: &mut File, de: u64, a: u64) -> usize {
+    let mut arrets = 0;
+    for t in (de..=a).step_by(2_500) {
+        file.contact(t);
+        arrets += usize::from(matches!(file.a_servir(t), AServir::Pas { tache: "Arrêt", .. }));
+        file.tic(t);
+    }
+    arrets
+}
+
+#[test]
+fn un_arret_se_redit_et_n_est_reussi_que_si_la_machine_revient_au_repos() {
+    let mut file = File::default();
+    file.enfiler(arret(), 0).unwrap();
+    assert_eq!(visiter(&mut file, 0, 2_500), 1);
+    // Trop tôt : cet état peut dater d'avant que la boisson ne coule.
+    file.etat_recu(true, 3_000);
+    assert_eq!(file.vue().total, 1);
+    assert_eq!(visiter(&mut file, 5_000, 5_000), 1);
+    file.etat_recu(true, 6_000);
+    file.tic(7_500);
+    assert_eq!(file.vue().finies[0].etat, Etat::Faite);
+
+    // Elle coule toujours : insister davantage, puis le dire.
+    let mut file = File::default();
+    file.enfiler(arret(), 0).unwrap();
+    assert_eq!(visiter(&mut file, 0, 0), 1);
+    file.etat_recu(false, 1_000);
+    assert_eq!(visiter(&mut file, 2_500, 30_000), 5);
+    file.tic(30_001);
+    let fin = &file.vue().finies[0];
+    assert_eq!((fin.etat, fin.motif.as_deref()), (Etat::Echouee, Some("la machine ne s'est pas dite au repos")));
+
+    // Aucune nouvelle : ce n'est pas un succès.
+    let mut file = File::default();
+    file.enfiler(arret(), 0).unwrap();
+    assert_eq!(visiter(&mut file, 0, 30_000), 3);
+    file.tic(30_001);
+    let fin = &file.vue().finies[0];
+    assert_eq!((fin.etat, fin.motif.as_deref()), (Etat::Echouee, Some("la machine n'a pas confirmé")));
+}
+
+#[test]
+fn un_arret_redemande_repart_tout_de_suite() {
+    let mut file = File::default();
+    let premier = file.enfiler(arret(), 0).unwrap();
+    assert_eq!(visiter(&mut file, 0, 15_000), 3);
+    let second = file.enfiler(arret(), 16_000).unwrap();
+    assert_eq!((second.id, second.fusionnee), (premier.id, true));
+    assert!(matches!(file.a_servir(16_000), AServir::Pas { tache: "Arrêt", .. }));
+    file.contact(40_000);
+    assert_eq!(file.tic(40_000), [], "sa fenêtre repart aussi");
+}
+
+#[test]
+fn un_arret_passe_devant_une_lecture_en_vol_dont_la_reponse_compte_encore() {
+    let mut file = File::default();
+    file.enfiler(lecture(), 0).unwrap();
+    assert!(matches!(file.a_servir(0), AServir::Pas { tache: "Lecture", .. }));
+    file.enfiler(arret(), 1_000).unwrap();
+    assert!(matches!(file.a_servir(2_500), AServir::Pas { tache: "Arrêt", .. }));
+    assert!(file.propriete_recue("p", 3_000));
+}
+
+#[test]
+fn une_machine_qui_refuse_n_est_pas_une_machine_muette() {
+    // Relevé en production : 35 s de refus, puis la machine revient.
+    let mut file = File::default();
+    file.enfiler(lecture(), 0).unwrap();
+    file.enfiler(cafe("Café"), 0).unwrap();
+    for t in (0..=35_000).step_by(2_500) {
+        file.signe(t);
+        assert_eq!(file.tic(t), []);
+    }
+    assert!(matches!(file.a_servir(35_000), AServir::Pas { tache: "Café", .. }));
+
+    // Mais un café oublié ne doit pas couler par surprise.
+    let mut file = File::default();
+    file.enfiler(cafe("Café"), 0).unwrap();
+    for t in (0..=90_000).step_by(2_500) {
+        file.signe(t);
+        assert_eq!(file.tic(t), []);
+    }
+    assert!(matches!(&file.tic(90_001)[..], [Evenement::Muette { .. }]));
+
+    // Un arrêt attend aussi longtemps, même sans aucune réponse.
+    let mut file = File::default();
+    file.enfiler(arret(), 0).unwrap();
+    file.tic(0);
+    assert_eq!(file.tic(60_000), []);
+    assert!(matches!(&file.tic(90_001)[..], [Evenement::Muette { .. }]));
+}
+
+#[test]
+fn une_boisson_partie_n_est_jamais_dite_annulee() {
+    let mut file = File::default();
+    file.enfiler(cafe("Servi"), 0).unwrap();
+    file.a_servir(0);
+    file.enfiler(cafe("En attente"), 0).unwrap();
+    assert_eq!(file.annuler(None, "écoute arrêtée", 1_000), 2);
+    let etats: Vec<_> = file.vue().finies.iter().map(|t| (t.label.clone(), t.etat)).collect();
+    assert_eq!(etats, [("En attente".into(), Etat::Annulee), ("Servi".into(), Etat::Echouee)]);
+
+    file.enfiler(lecture(), 2_000).unwrap();
+    file.enfiler(arret(), 2_000).unwrap();
+    assert_eq!(file.annuler_sauf_arret("écoute arrêtée", 3_000), 1);
+    assert!(file.urgence(), "l'arrêt reste à servir");
+}
+
+#[test]
+fn le_dernier_profil_choisi_l_emporte() {
+    let profil = |n: u8| commande(&format!("Profil {n}"), Rang::Commande).avec_cle(format!("profil:{n}")).exclusive();
+    let mut file = File::default();
+    file.enfiler(cafe("Café"), 0).unwrap();
+    file.a_servir(0);
+    for n in [1, 2, 1] {
+        file.enfiler(profil(n), 0).unwrap();
+    }
+    let restants: Vec<_> = file.vue().attente.iter().map(|t| t.label.clone()).collect();
+    assert_eq!(restants, ["Profil 1"]);
 }
 
 #[test]

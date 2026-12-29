@@ -311,7 +311,8 @@ fn prochaine_commande(e: &mut EtatMachine, demande: &str) -> (String, Option<Str
             }
         },
         // Rien à faire partir : demander l'état tient la présence et ne change rien sur la machine.
-        AServir::Soutien | AServir::Rien => {
+        AServir::Soutien(Some(trame)) => (trame.to_owned(), "présence, avec le profil actif (0xA9)".into()),
+        AServir::Soutien(None) | AServir::Rien => {
             (ecam::valeur_datapoint(&ecam::demande_monitor(), secondes()), "demande de l'état (0x75)".into())
         }
     };
@@ -400,6 +401,9 @@ fn recevoir(machine: &Machine, e: &mut EtatMachine, nom: &str, valeur: &str) {
         match monitor::decoder(valeur) {
             Ok(monitor) => {
                 e.noter(Sens::Entrant, "état", monitor.raw.clone());
+                if let Some(au_repos) = monitor.au_repos {
+                    e.file.etat_recu(au_repos, millis());
+                }
                 e.monitor = Some(MonitorDate { at: millis(), monitor });
             }
             Err(erreur) => e.noter(Sens::Entrant, "état", format!("décodage impossible ({erreur})")),

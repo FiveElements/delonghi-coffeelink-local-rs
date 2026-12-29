@@ -120,6 +120,32 @@ async fn une_ecriture_bien_formee_est_mise_en_file_et_suivie_d_une_relecture(app
 }
 
 #[laravel::test(app = joignable)]
+async fn une_recette_modifiee_ailleurs_ne_part_pas(app: Application) {
+    remplir(&app).await;
+    ouvrir_port(&app).await;
+    let recettes = app.get("/api/recipes").await.json();
+    let montree = recettes["recipes"].as_array().unwrap().iter().find(|r| r["recipe"]["id"] == "bonne").unwrap();
+    let at = montree["recipe"]["updatedAt"].as_i64().unwrap();
+    for action in ["dispense", "transferToSlot"] {
+        let demande = |vue: i64| json!({ "action": action, "recipeId": "bonne", "slot": 1, "recipeUpdatedAt": vue });
+        let refus = app.post("/api/command").json(demande(at - 1)).await;
+        refus.assert_status(409);
+        assert!(refus.json()["error"].as_str().unwrap().contains("modifiée ailleurs"), "{action}");
+        let corps = app.post("/api/command").json(demande(at)).await.json();
+        assert!(!corps["error"].as_str().unwrap_or_default().contains("modifiée ailleurs"), "{corps}");
+    }
+}
+
+#[laravel::test(app = joignable)]
+async fn un_flat_white_sans_reglage_garde_le_lait_d_abord(app: Application) {
+    remplir(&app).await;
+    ouvrir_port(&app).await;
+    let corps = json!({ "action": "dispense", "beverageId": 10, "profileId": 1 });
+    let r = app.post("/api/command").json(corps).await.json();
+    assert!(r["frameHex"].as_str().unwrap().starts_with("0d 08 83 f0 0a 01 06"), "{r}");
+}
+
+#[laravel::test(app = joignable)]
 async fn une_option_ne_change_que_son_bit(app: Application) {
     remplir(&app).await;
     ouvrir_port(&app).await;

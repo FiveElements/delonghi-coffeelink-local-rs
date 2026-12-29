@@ -98,7 +98,8 @@ ancienne est refusée : la démarrer d'abord une fois avec la version Node.js à
   `0.2.0`, `0.2` et `latest`, avec une release GitHub. Une étiquette qui ne porte pas la version de
   `Cargo.toml` est refusée.
 
-Le dépôt étant privé, tirer l'image demande `docker login ghcr.io` avec un jeton `read:packages`.
+Tant que le paquet n'est pas rendu public sur GitHub, tirer l'image demande `docker login ghcr.io` avec un
+jeton `read:packages`.
 
 ## Pas encore porté
 

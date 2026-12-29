@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD as STANDARD;
-use coffeelink_core::boisson::Reglage;
+use coffeelink_core::boisson::{Action, Reglage, choisir_profil};
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
 use coffeelink_core::taches::VueTache;
 use coffeelink_runtime::{
@@ -489,8 +489,8 @@ async fn une_preparation_part_une_fois_et_l_arret_passe_devant() {
     let mut flux = connecter(rt.demarrer().await.unwrap()).await;
     let mut session = ouvrir_session(&mut flux).await;
 
-    let cafe = rt.preparer(None, "Espresso", 1, 2, &[Reglage { id: 1, value: 40 }]).unwrap();
-    rt.preparer(None, "Espresso", 1, 2, &[Reglage { id: 1, value: 40 }]).unwrap();
+    let cafe = rt.preparer(None, "Espresso", 1, 2, Action::Preparer, &[Reglage { id: 1, value: 40 }]).unwrap();
+    rt.preparer(None, "Espresso", 1, 2, Action::Preparer, &[Reglage { id: 1, value: 40 }]).unwrap();
     let servies = visites(&mut flux, &mut session, 9).await;
     assert_eq!(servies.iter().filter(|t| **t == cafe.trame).count(), 1);
     assert_eq!(derniere(&rt).preparation, Some(1));
@@ -499,7 +499,8 @@ async fn une_preparation_part_une_fois_et_l_arret_passe_devant() {
     assert_eq!(arret.enfilee.position, 0);
     let servies = visites(&mut flux, &mut session, 9).await;
     let agissent: Vec<_> = servies.iter().filter(|t| t[2] == 0x83).collect();
-    assert_eq!(agissent, [&arret.trame], "le second café, pas encore parti, est annulé");
+    assert!(agissent.iter().all(|t| **t == arret.trame), "le second café, pas encore parti, est annulé");
+    assert_eq!(agissent.len(), 3, "un arrêt perdu laisserait couler : il est redit, mais pas sans fin");
 }
 
 #[tokio::test]
@@ -543,4 +544,21 @@ async fn un_arret_ne_cede_pas_sa_visite_a_la_presence() {
         noms.push(visite["data"]["properties"][0]["property"]["name"].as_str().unwrap().to_owned());
     }
     assert_eq!(noms, ["data_request", "device_connected"]);
+}
+
+#[tokio::test]
+async fn l_allumage_redit_le_profil_actif_seulement_s_il_est_connu() {
+    let rt = lancer(Config { commandes: true, ..serveur() }, [machine(None)]);
+    let mut flux = connecter(rt.demarrer().await.unwrap()).await;
+    let mut session = ouvrir_session(&mut flux).await;
+
+    let allumage = rt.alimenter(None, true, Some(3)).unwrap();
+    let servies = visites(&mut flux, &mut session, 5).await;
+    assert_eq!(servies.iter().filter(|t| **t == allumage.trame).count(), 1);
+    assert!(servies.contains(&choisir_profil(3).to_vec()), "{servies:?}");
+
+    rt.annuler(None, None).unwrap();
+    rt.alimenter(None, true, None).unwrap();
+    let servies = visites(&mut flux, &mut session, 5).await;
+    assert!(servies.iter().all(|t| t[2] != 0xa9), "{servies:?}");
 }

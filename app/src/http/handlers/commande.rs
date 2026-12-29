@@ -11,10 +11,13 @@ use coffeelink_store::Base;
 use laravel::http::{IntoResponse, StatusCode};
 use laravel::prelude::*;
 use laravel::task;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::boissons::rendre;
 use super::{Cible, charger, erreur, maintenant, refuser};
+
+/// Aucun modèle n'en a davantage.
+const PROFILS_MAX: u8 = 5;
 
 #[laravel::input]
 pub(super) struct Parametre {
@@ -28,15 +31,17 @@ pub(super) fn reglages(parametres: &[Parametre]) -> Vec<Reglage> {
 
 #[laravel::input]
 #[serde(rename_all = "camelCase")]
-struct Demande {
+pub(super) struct Demande {
     action: String,
     beverage_id: Option<u8>,
-    profile_id: Option<u8>,
-    recipe_id: Option<String>,
+    pub(super) profile_id: Option<u8>,
+    pub(super) recipe_id: Option<String>,
     params: Option<Vec<Parametre>>,
     task_id: Option<String>,
     /// L'emplacement personnel où transférer une recette.
-    slot: Option<u8>,
+    pub(super) slot: Option<u8>,
+    /// La version de la recette que l'interface a montrée.
+    pub(super) recipe_updated_at: Option<i64>,
 }
 
 pub async fn store(
@@ -58,8 +63,11 @@ pub async fn store(
             let (boisson, profil) = (demande.beverage_id.unwrap_or(1), demande.profile_id.unwrap_or(1));
             Ok(repondre("Arrêt", runtime.arreter(machine, boisson, profil)))
         }
-        "on" => Ok(repondre("Allumer", runtime.alimenter(machine, true))),
-        "off" => Ok(repondre("Éteindre", runtime.alimenter(machine, false))),
+        "on" => {
+            let profil = profil_retenu(&runtime, base, machine).await;
+            Ok(repondre("Allumer", runtime.alimenter(machine, true, profil)))
+        }
+        "off" => Ok(repondre("Éteindre", runtime.alimenter(machine, false, None))),
         "clear" => Ok(match runtime.annuler(machine, demande.task_id.as_deref()) {
             Ok(annulees) => Json(json!({ "cleared": annulees })).into_response(),
             Err(refus) => refuser(&refus),
@@ -70,10 +78,7 @@ pub async fn store(
             let params = demande.params.unwrap_or_default();
             super::profils::enregistrer(&runtime, base, machine, demande.beverage_id, demande.profile_id, params).await
         }
-        "transferToSlot" => {
-            let recette = demande.recipe_id.as_deref();
-            super::profils::transferer(&runtime, base, machine, recette, demande.slot, demande.profile_id).await
-        }
+        "transferToSlot" => super::profils::transferer(&runtime, base, machine, &demande).await,
         "selectProfile" => choisir_profil(&runtime, base, machine, demande.profile_id).await,
         _ => Ok(erreur(StatusCode::BAD_REQUEST, "action inconnue")),
     }
@@ -94,6 +99,9 @@ async fn preparer(
         let Some(recette) = recettes.into_iter().find(|r| r.id == recette) else {
             return Ok(erreur(StatusCode::NOT_FOUND, "recette inconnue"));
         };
+        if let Some(refus) = super::recettes::changee(&recette, demande.recipe_updated_at) {
+            return Ok(refus);
+        }
         match super::recettes::contenu(&recette) {
             Some(contenu) => contenu,
             None => return Ok(erreur(StatusCode::BAD_REQUEST, "recette illisible : la modifier avant de la préparer")),
@@ -113,7 +121,7 @@ async fn preparer(
         return Ok(erreur(StatusCode::BAD_REQUEST, &refus.to_string()));
     }
     let nom = lu.nom(boisson);
-    let envoi = runtime.preparer(machine, &nom, boisson.id, profil, &reglages);
+    let envoi = runtime.preparer(machine, &nom, boisson.id, profil, lu.action(boisson, &reglages), &reglages);
     if envoi.is_ok() {
         retenir_profil(runtime, base, machine, profil).await?;
     }
@@ -141,6 +149,13 @@ async fn choisir_profil(
             runtime.lire_proprietes(machine, &format!("Ordre d'affichage du profil {profil}"), &ordres(profil)[..1]);
     }
     Ok(repondre(&format!("Profil {profil}"), envoi))
+}
+
+/// Le dernier profil imposé à la machine, s'il y en a un. Une base illisible n'empêche pas d'allumer.
+async fn profil_retenu(runtime: &Runtime, base: Inject<Base>, machine: Option<&str>) -> Option<u8> {
+    let id = runtime.identifiant(machine).ok()?;
+    let lu = task::spawn_blocking(move || base.machine(id).meta::<Value>("activeProfile")).await.ok()?;
+    u8::try_from(lu.ok()??.get("id")?.as_u64()?).ok().filter(|p| (1..=PROFILS_MAX).contains(p))
 }
 
 /// La machine ne dit pas quel profil est actif : on retient le dernier qu'on lui a imposé.

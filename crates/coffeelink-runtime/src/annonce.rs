@@ -21,6 +21,8 @@ use crate::parc::Sonde;
 use crate::{Runtime, Sens, millis};
 
 const PERIODE: Duration = Duration::from_millis(2500);
+/// Une machine qui refuse est sollicitée de moins en moins, jusqu'à un tour sur quatre (10 s).
+const TOURS_PASSES_MAX: u32 = 3;
 const REPONSE_MAX: usize = 64 * 1024;
 
 pub(crate) type Erreur = Box<dyn std::error::Error + Send + Sync>;
@@ -35,9 +37,10 @@ pub(crate) async fn boucle(rt: Runtime, machine: Arc<Machine>) {
     let mut battement = interval(PERIODE);
     // Après une annonce lente, ne pas rattraper les tours manqués en rafale.
     battement.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let (mut refus, mut a_passer) = (0, 0);
     loop {
         battement.tick().await;
-        let finie = machine.modifier(|e| {
+        let (finie, urgence) = machine.modifier(|e| {
             avancer(e);
             let finie = !e.ecoute_active();
             if finie {
@@ -45,12 +48,17 @@ pub(crate) async fn boucle(rt: Runtime, machine: Arc<Machine>) {
                 e.annonce_en_cours = false;
                 e.noter(Sens::Systeme, "écoute", "terminée");
             }
-            finie
+            (finie, e.file.urgence())
         });
         if finie {
             return;
         }
-        annoncer(&rt, &machine).await;
+        if a_passer > 0 && !urgence {
+            a_passer -= 1;
+            continue;
+        }
+        refus = if annoncer(&rt, &machine).await { refus + 1 } else { 0 };
+        a_passer = u32::saturating_sub(refus, 1).min(TOURS_PASSES_MAX);
     }
 }
 
@@ -81,7 +89,8 @@ fn avancer(e: &mut EtatMachine) {
     }
 }
 
-async fn annoncer(rt: &Runtime, machine: &Machine) {
+/// Vrai si la machine a répondu, mais pour refuser.
+async fn annoncer(rt: &Runtime, machine: &Machine) -> bool {
     let port = rt.port().port;
     let corps = json!({ "local_reg": {
         "ip": rt.0.config.serveur_ip, "port": port, "uri": "/local_lan", "notify": 1,
@@ -94,14 +103,19 @@ async fn annoncer(rt: &Runtime, machine: &Machine) {
         if acceptee {
             e.derniere_annonce = Some(millis());
         }
+        if resultat.is_ok() {
+            e.file.signe(millis());
+        }
     }
+    let refusee = resultat.is_ok() && !acceptee;
     let resume = match resultat {
         // La machine répond 202 ; l'absence d'erreur ne se journalise pas toutes les 2,5 s.
-        Ok((statut, _)) if statut < 300 => return,
-        Ok((statut, _)) => format!("refusé : HTTP {statut}"),
+        Ok((statut, _)) if statut < 300 => return refusee,
+        Ok((statut, _)) => format!("la machine répond, mais refuse la liaison : HTTP {statut}"),
         Err(e) => format!("machine injoignable : {e}"),
     };
     machine.modifier(|e| e.noter(Sens::Sortant, "local_reg", resume));
+    refusee
 }
 
 async fn lire_dsn(machine: &Machine) {

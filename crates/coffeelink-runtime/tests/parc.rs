@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use coffeelink_core::boisson::Reglage;
+use coffeelink_core::boisson::{Action, Reglage};
 use coffeelink_core::session::{Echange, Enveloppe, Role, SessionLan};
 use coffeelink_runtime::{Config, ConfigMachine, Generation, Refus, Runtime, VueMachine};
 use serde_json::{Value, json};
@@ -108,7 +108,7 @@ impl Appareil {
 }
 
 fn cafe(rt: &Runtime, id: &str) {
-    rt.preparer(Some(id), "Espresso", 1, 1, &[Reglage { id: 1, value: 40 }]).unwrap();
+    rt.preparer(Some(id), "Espresso", 1, 1, Action::Preparer, &[Reglage { id: 1, value: 40 }]).unwrap();
 }
 
 #[tokio::test]

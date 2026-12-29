@@ -15,6 +15,10 @@ pub const COMMANDE: u8 = 0x83;
 /// Le paramètre « ordre lait/café ».
 const INVERSION: u8 = 12;
 
+/// Flat white, cappuccino inversé, cortado, long black : leurs bornes n'admettent que 1, relevé sur
+/// une ECAM réelle. Ne sert que tant que ces bornes n'ont pas été lues.
+const TOUJOURS_INVERSES: [u8; 4] = [10, 15, 24, 25];
+
 /// Les quantités (café, lait, eau chaude) occupent deux octets, tout le reste un seul.
 pub const fn sur_deux_octets(parametre: u8) -> bool {
     matches!(parametre, 1 | 9 | 15)
@@ -48,6 +52,18 @@ impl Action {
     /// L'inversion ne se demande pas, elle se lit dans les réglages.
     pub fn pour(reglages: &[Reglage]) -> Self {
         let inverse = reglages.iter().any(|r| (r.id, r.value) == (INVERSION, 1));
+        if inverse { Self::PreparerInverse } else { Self::Preparer }
+    }
+
+    /// L'action qui prépare cette boisson, même quand la demande tait l'ordre lait/café.
+    ///
+    /// La machine applique alors son réglage d'usine, mais c'est l'action qui le lui dit.
+    pub fn de_preparation(boisson: &Boisson, bornes: Option<&[Borne]>, reglages: &[Reglage]) -> Self {
+        if reglages.iter().any(|r| r.id == INVERSION) {
+            return Self::pour(reglages);
+        }
+        let usine = bornes.and_then(|b| b.iter().find(|b| b.info.id == INVERSION)).map(|b| b.def == 1);
+        let inverse = usine.unwrap_or_else(|| TOUJOURS_INVERSES.contains(&boisson.id));
         if inverse { Self::PreparerInverse } else { Self::Preparer }
     }
 }

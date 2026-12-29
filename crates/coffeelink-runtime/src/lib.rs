@@ -186,7 +186,7 @@ impl Runtime {
         })
     }
 
-    /// Cesse de s'annoncer, et abandonne ce qui était demandé.
+    /// Cesse de s'annoncer, et abandonne ce qui était demandé, sauf un arrêt : il est mené à son terme.
     ///
     /// # Errors
     ///
@@ -194,7 +194,7 @@ impl Runtime {
     pub fn arreter_ecoute(&self, id: Option<&str>) -> Result<(), Refus> {
         self.machine(id)?.modifier(|e| {
             e.ecoute_jusqua = None;
-            e.file.annuler(None, "écoute arrêtée", millis());
+            e.file.annuler_sauf_arret("écoute arrêtée", millis());
         });
         Ok(())
     }
@@ -213,6 +213,13 @@ impl Runtime {
                     Err(erreur) => e.noter(Sens::Systeme, "base", format!("donnée non enregistrée : {erreur}")),
                 });
             }
+        }
+    }
+
+    /// Prévient les interfaces que des données de cette machine ont changé en base.
+    pub fn signaler_enregistrement(&self, id: &str) {
+        if let Ok(machine) = self.machine(Some(id)) {
+            machine.modifier(|e| e.enregistrements += 1);
         }
     }
 

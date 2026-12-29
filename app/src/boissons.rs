@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use coffeelink_core::boisson::{Refus, Reglage, composable, verifier};
+use coffeelink_core::boisson::{Action, Refus, Reglage, composable, verifier};
 use coffeelink_core::catalogue::{Boisson, CATEGORIES, Catalogue, catalogue, fiche, table_des_modeles};
 use coffeelink_core::recettes::{self, Borne, NOMS_PROFILS, NOMS_RECETTES, SERIE};
 use coffeelink_store::{Base, Objet, Profil, Recette, Result};
@@ -97,6 +97,10 @@ impl Lu {
     /// Contrôle une demande de préparation contre ce que la machine a déclaré.
     pub fn verifier(&self, boisson: &Boisson, profil: u8, reglages: &[Reglage]) -> std::result::Result<(), Refus> {
         verifier(boisson, profil, self.profils(), self.bornes(boisson).as_deref(), reglages)
+    }
+
+    pub fn action(&self, boisson: &Boisson, reglages: &[Reglage]) -> Action {
+        Action::de_preparation(boisson, self.bornes(boisson).as_deref(), reglages)
     }
 
     /// Les propriétés qui décrivent ces boissons dans un profil. Toutes, si aucune n'est désignée.
