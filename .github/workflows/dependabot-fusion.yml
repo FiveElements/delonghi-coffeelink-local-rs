@@ -31,7 +31,17 @@ jobs:
       COMMIT: ${{ github.event.workflow_run.head_sha }}
     steps:
       - run: |
-          pr=$(gh api -X GET "repos/$GH_REPO/pulls" -f state=open -f base=main -f head="${GH_REPO%%/*}:$BRANCHE" \
+          # Une panne passagère de GitHub ne doit pas laisser une PR verte ouverte.
+          lire() {
+            local reponse
+            for _ in 1 2 3 4 5; do
+              if reponse=$(gh api "$@"); then printf '%s\n' "$reponse"; return; fi
+              sleep 15
+            done
+            return 1
+          }
+
+          pr=$(lire -X GET "repos/$GH_REPO/pulls" -f state=open -f base=main -f head="${GH_REPO%%/*}:$BRANCHE" \
             --jq '.[] | select(.user.login == "dependabot[bot]") | "\(.number) \(.head.sha)"')
           if [ -z "$pr" ]; then echo "Pas de PR de Dependabot ouverte sur $BRANCHE."; exit 0; fi
           numero=${pr% *}
@@ -40,13 +50,13 @@ jobs:
           # Verte sur un main dépassé ne prouve rien : la remettre à jour et l'essayer de nouveau.
           # La CI est attendue ici : lancée par GITHUB_TOKEN, sa fin ne rappellerait pas ce workflow.
           while true; do
-            retard=$(gh api "repos/$GH_REPO/compare/main...$COMMIT" --jq .behind_by)
+            retard=$(lire "repos/$GH_REPO/compare/main...$COMMIT" --jq .behind_by)
             if [ "$retard" = 0 ]; then break; fi
             echo "PR $numero : $retard commit(s) de retard, mise à jour."
             gh pr update-branch "$numero"
             ancien=$COMMIT
             for _ in $(seq 30); do
-              COMMIT=$(gh api "repos/$GH_REPO/pulls/$numero" --jq .head.sha)
+              COMMIT=$(lire "repos/$GH_REPO/pulls/$numero" --jq .head.sha)
               [ "$COMMIT" != "$ancien" ] && break
               sleep 2
             done
@@ -56,12 +66,13 @@ jobs:
             etat=
             until [ "${etat% *}" = completed ]; do
               sleep 20
-              etat=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=$COMMIT" \
+              etat=$(lire "repos/$GH_REPO/actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=$COMMIT" \
                 --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"')
             done
             if [ "$etat" != "completed success" ]; then echo "CI de $COMMIT : $etat. PR laissée ouverte."; exit 1; fi
           done
 
+          if [ "$(lire "repos/$GH_REPO/pulls/$numero" --jq .state)" != open ]; then echo "PR $numero déjà refermée."; exit 0; fi
           gh pr merge "$numero" --squash --delete-branch --match-head-commit "$COMMIT"
           # Vérifie main et publie edge.
           gh workflow run ci.yml --ref main
