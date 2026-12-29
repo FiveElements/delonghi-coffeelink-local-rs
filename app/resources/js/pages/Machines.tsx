@@ -31,6 +31,7 @@ import {
     type Resume,
     type Sonde,
 } from '../machines/donnees';
+import { Refus } from '../Refus';
 
 /** Ces adresses de l'API ne concernent aucune machine en particulier. */
 const TOUTES = '';
@@ -319,7 +320,13 @@ export default function Machines({ vue: initiale }: { vue: Vue }) {
             branche={branche}
             description="Adresse, clé LAN et données lues sont propres à chaque machine à café."
         >
-            {rapport && !configuree && <Banner {...rapport} />}
+            {rapport &&
+                !configuree &&
+                (rapport.status === 'error' ? (
+                    <Refus titre={rapport.title} raison={rapport.description ?? null} />
+                ) : (
+                    <Banner {...rapport} />
+                ))}
             {parc.erreur && <Banner status="error" title="Liste indisponible" description={parc.erreur} />}
             {serveur?.problem && (
                 <Banner
@@ -408,7 +415,7 @@ export default function Machines({ vue: initiale }: { vue: Vue }) {
             {demande && (
                 <AlertDialog
                     isOpen
-                    onOpenChange={(reste) => !reste && setDemande(null)}
+                    onOpenChange={(reste) => !reste && !occupe && setDemande(null)}
                     title={demande.titre}
                     description={demande.description}
                     cancelLabel="Annuler"

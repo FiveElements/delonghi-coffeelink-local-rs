@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { AGE_PROGRESSION, appeler, raison, type Monitor, type Tache, type VueMachine } from './etat';
 import images from './images-boissons.json';
@@ -74,6 +74,8 @@ export interface Recette {
         params: Reglage[];
         icon: number | null;
         apercu: { label: string } | null;
+        /** Renvoyé avec une demande : le serveur refuse si la recette a changé depuis. */
+        updatedAt: number;
     };
     /** `null` si ce modèle ne connaît pas cette boisson. */
     beverage: Boisson | null;
@@ -210,11 +212,15 @@ const DUREE_MAX = 10 * 60_000;
 export interface Suivi {
     /** Une préparation est demandée ou coule : rien d'autre ne doit être lancé. */
     enCours: boolean;
-    /** La boisson, quand c'est ce serveur qui l'a demandée. */
+    /** La boisson, quand c'est ce serveur qui l'a demandée ; la dernière demandée si rien ne coule. */
     boisson: number | null;
     /** La progression que rapporte la machine, si elle est récente. */
     progression: Monitor | null;
     arretDemande: boolean;
+    /** Le dernier arrêt n'a pas été confirmé : la machine coule peut-être encore. */
+    arretManque: Tache | null;
+    /** Il y a, ou il peut y avoir, quelque chose à arrêter. */
+    arretUtile: boolean;
     /** La dernière préparation n'a pas abouti. */
     manquee: Tache | null;
     /** La tâche dont la boisson coule. À rendre au prochain appel, pour savoir qu'elle a fini. */
@@ -230,17 +236,37 @@ export function suivre({ monitor, file }: VueMachine, maintenant: number, coulai
     );
     const progression = monitor?.auRepos === false && maintenant - monitor.at < AGE_PROGRESSION ? monitor : null;
     const derniere = file.finies.find((t) => t.preparation !== undefined);
-    const recente = derniere && maintenant - (derniere.finiA ?? 0) < DUREE_MAX ? derniere : undefined;
+    const finie = (t: Tache) => t.finiA ?? 0;
+    const recente = derniere && maintenant - finie(derniere) < DUREE_MAX ? derniere : undefined;
     const coule = !!progression && !!demandee?.demarreA && progression.at >= demandee.demarreA;
+    const enCours = !!demandee || !!progression;
+    const ratee = (t: Tache) => t.etat === 'echouee' || t.etat === 'annulee';
+
+    const arretDemande = vives.some((t) => t.rang === 0);
+    const arret = file.finies.find((t) => t.rang === 0 && maintenant - finie(t) < DUREE_MAX);
+    // Vue au repos depuis, ou relancée depuis : l'alerte n'a plus d'objet.
+    const depasse = (t: Tache) =>
+        (monitor?.auRepos === true && monitor.at >= finie(t)) || ((demandee ?? derniere)?.creeA ?? 0) > finie(t);
+    const arretManque = !arretDemande && arret && ratee(arret) && !depasse(arret) ? arret : null;
+
+    // Partie puis perdue de vue, une boisson peut couler encore, sauf si un arrêt a été confirmé depuis.
+    const arretee = (t: Tache) => t.etat === 'echouee' && arret?.etat === 'faite' && finie(arret) >= finie(t);
+    const manquee = !demandee && recente && ratee(recente) && !arretee(recente) ? recente : null;
     return {
-        enCours: !!demandee || !!progression,
-        boisson: demandee?.preparation ?? (progression ? recente?.preparation : undefined) ?? null,
+        enCours,
+        boisson: demandee?.preparation ?? recente?.preparation ?? null,
         progression,
-        arretDemande: vives.some((t) => t.rang === 0),
-        manquee: !demandee && recente && ['echouee', 'annulee'].includes(recente.etat) ? recente : null,
+        arretDemande,
+        arretManque,
+        arretUtile: enCours || arretDemande || !!arretManque || manquee?.etat === 'echouee',
+        manquee,
         coule: coule ? demandee.id : coulait,
     };
 }
+
+/** Le motif d'un échec, en fin de phrase ; « muette » est un code, que les phrases disent déjà. */
+export const direMotif = ({ motif }: Tache) =>
+    motif && motif !== 'muette' ? ` Motif : ${motif.replace(/\.$/, '')}.` : '';
 
 /** Le temps de laisser arriver les propriétés suivantes : la machine les envoie une à une. */
 const REGROUPEMENT = 400;
@@ -249,6 +275,7 @@ const REGROUPEMENT = 400;
 export function useLecture<T>(chemin: string, machine: string, version: number | string) {
     const [lue, setLue] = useState<{ chemin: string; donnees: T } | null>(null);
     const [erreur, setErreur] = useState<string | null>(null);
+    const [demande, setDemande] = useState(0);
     const jamais = lue?.chemin !== chemin;
     useEffect(() => {
         const abandon = new AbortController();
@@ -267,7 +294,9 @@ export function useLecture<T>(chemin: string, machine: string, version: number |
             clearTimeout(minuteur);
             abandon.abort();
         };
-    }, [chemin, machine, version, jamais]);
+    }, [chemin, machine, version, demande, jamais]);
+    const relire = useCallback(() => setDemande((n) => n + 1), []);
     // Les réglages d'un autre profil ne doivent jamais passer pour ceux du profil choisi.
-    return { donnees: jamais ? null : lue.donnees, erreur, recevoir: (donnees: T) => setLue({ chemin, donnees }) };
+    const recevoir = (donnees: T) => setLue({ chemin, donnees });
+    return { donnees: jamais ? null : lue.donnees, erreur, recevoir, relire };
 }

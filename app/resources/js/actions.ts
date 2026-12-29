@@ -30,7 +30,8 @@ export function useActions(machine: string) {
     }
     const poster = <T = unknown>(chemin: string, corps: object = {}) =>
         appeler<T>(chemin, machine, { method: 'POST', corps });
-    return { demande, demander, envoi, echec, agir, poster };
+    const oublierRefus = () => setEchec(null);
+    return { demande, demander, envoi, echec, oublierRefus, agir, poster };
 }
 
 export type Actions = ReturnType<typeof useActions>;

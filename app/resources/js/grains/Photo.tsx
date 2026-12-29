@@ -24,7 +24,8 @@ interface Props {
     valeur: Brouillon;
     /** La photo déjà enregistrée. */
     enregistree: string | null;
-    onChange: (image: string | null) => void;
+    /** `null` retire la photo ; sans valeur, celle enregistrée ne change pas. */
+    onChange: (image: string | null | undefined) => void;
 }
 
 /** Choisir et cadrer la photo du paquet. Rien ne part au serveur avant l'enregistrement. */
@@ -38,7 +39,7 @@ export function Photo({ valeur, enregistree, onChange }: Props) {
     async function choisir(choisi: globalThis.File | null) {
         setErreur(null);
         if (!choisi) {
-            retirer();
+            abandonner(undefined);
             return;
         }
         try {
@@ -51,10 +52,10 @@ export function Photo({ valeur, enregistree, onChange }: Props) {
             setErreur("Ce fichier n'est pas une image lisible.");
         }
     }
-    function retirer() {
+    function abandonner(photo: null | undefined) {
         setFichier(null);
         setImage(null);
-        onChange(null);
+        onChange(photo);
     }
     function cadrer(change: Partial<Cadrage>) {
         const nouveau = { ...cadrage, ...change };
@@ -108,7 +109,7 @@ export function Photo({ valeur, enregistree, onChange }: Props) {
                         />
                     </>
                 )}
-                {visible && !image && <Button label="Retirer la photo" size="sm" onClick={retirer} />}
+                {visible && !image && <Button label="Retirer la photo" size="sm" onClick={() => abandonner(null)} />}
             </VStack>
         </HStack>
     );

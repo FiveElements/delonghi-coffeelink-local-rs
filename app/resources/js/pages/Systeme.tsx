@@ -19,6 +19,7 @@ import { Cadre } from '../Cadre';
 import { ChoixMachine } from '../ChoixMachine';
 import { appeler, libelleEtat, useEtat, raison, type Vue, type VueMachine } from '../etat';
 import { useMachineChoisie } from '../machine';
+import { Refus } from '../Refus';
 import { hexa, nomsSaisis, type EtatSommes, type Systeme as Fiche } from '../systeme/donnees';
 import { Journal } from '../systeme/Journal';
 
@@ -144,6 +145,7 @@ function Machine({ machine }: { machine: VueMachine }) {
         }
     }
 
+    const refus = <Refus titre="Action refusée" raison={echec} />;
     const actions = (
         <VStack gap={4}>
             <HStack gap={2} wrap="wrap">
@@ -159,7 +161,6 @@ function Machine({ machine }: { machine: VueMachine }) {
                 <Button {...bouton} label="Lire les sommes de contrôle" onClick={() => void demander('checksums')} />
             </HStack>
             {machine.probleme && <Banner status="warning" title="Lecture impossible" description={machine.probleme} />}
-            {echec && <Banner status="error" title="Action refusée" description={echec} />}
             {erreur && <Banner status="error" title="Fiche indisponible" description={erreur} />}
             {manquee && <Banner status="warning" title={`${manquee.label} : échec`} description={manquee.motif} />}
             {encours && (
@@ -177,6 +178,7 @@ function Machine({ machine }: { machine: VueMachine }) {
         return (
             <VStack gap={8}>
                 {actions}
+                {refus}
                 {!erreur && (
                     <Grid columns={{ minWidth: 320, max: 2 }} gap={8}>
                         {ATTENTE.map((i) => (
@@ -194,6 +196,7 @@ function Machine({ machine }: { machine: VueMachine }) {
     return (
         <VStack gap={8}>
             {actions}
+            {refus}
             {model.fallback && model.detectedKey && (
                 <Banner
                     status="warning"

@@ -8,7 +8,7 @@ export function Confirmer({ demande, demander, envoi, agir }: Actions) {
     return (
         <AlertDialog
             isOpen
-            onOpenChange={(ouvert) => !ouvert && demander(null)}
+            onOpenChange={(ouvert) => !ouvert && !envoi && demander(null)}
             title={demande.titre}
             description={demande.description}
             cancelLabel="Annuler"

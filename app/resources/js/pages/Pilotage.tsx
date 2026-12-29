@@ -35,6 +35,7 @@ import {
     raison,
 } from '../etat';
 import { Cadre, TELEPHONE } from '../Cadre';
+import { Refus } from '../Refus';
 
 const SENS = { entrant: 'Reçu', sortant: 'Envoyé', systeme: 'Serveur' } as const;
 
@@ -157,7 +158,7 @@ function Machine({ machine, port, recevoir }: { machine: VueMachine; port: numbe
                 />
             </HStack>
             {machine.probleme && <Banner status="warning" title="Écoute impossible" description={machine.probleme} />}
-            {echec && <Banner status="error" title="Action refusée" description={echec} />}
+            <Refus titre="Action refusée" raison={echec} />
             <Grid columns={{ minWidth: 320, max: 2 }} gap={6}>
                 {machine.monitor ? (
                     <Card padding={5}>

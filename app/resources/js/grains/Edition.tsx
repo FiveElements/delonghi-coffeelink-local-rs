@@ -13,6 +13,7 @@ interface Commun {
     brouillon: Brouillon;
     bornes: Tableau['bounds'];
     erreur: string | null;
+    message: string | null;
     /** Pourquoi rien ne peut être écrit dans la machine, ou `null`. */
     blocage: string | null;
     onChange: (brouillon: Brouillon) => void;
@@ -38,6 +39,7 @@ export function EditionProfil(p: PropsProfil) {
             titre={`Profil ${grain.index} : ${nomGrain(grain.name)}`}
             sousTitre="Nom et réglages vont dans la machine ; photo et torréfaction restent sur ce serveur."
             erreur={p.erreur}
+            message={p.message}
             onFermer={p.onFermer}
             actions={
                 <>
@@ -94,6 +96,7 @@ export function EditionFiche(p: PropsFiche) {
             titre={nomGrain(fiche.name)}
             sousTitre="Configuration gardée par ce serveur"
             erreur={p.erreur}
+            message={p.message}
             onFermer={p.onFermer}
             actions={
                 <>

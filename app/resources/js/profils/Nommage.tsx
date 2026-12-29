@@ -19,22 +19,24 @@ export interface Nomme {
 interface Props {
     cible: Nomme;
     interdit: string | null;
+    erreur: string | null;
     onFermer: () => void;
     onEcrire: (nom: string, icone: number) => void;
 }
 
 /** Le nom et le dessin partent ensemble : la machine les garde dans la même entrée. */
-export function Nommage({ cible, interdit, onFermer, onEcrire }: Props) {
+export function Nommage({ cible, interdit, erreur, onFermer, onEcrire }: Props) {
     const [nom, setNom] = useState(cible.nom);
     const [icone, setIcone] = useState(cible.icone);
+    const [rejetee, setRejetee] = useState(false);
     const refus = refusNom(nom);
     const inconnu = cible.kind === 'custom' && dessin(cible.index, icone) === null;
-    const blocage = interdit ?? refus;
+    const blocage = interdit ?? refus ?? (rejetee ? "Corriger d'abord le numéro du dessin." : null);
     return (
         <Fenetre
             titre={`Renommer « ${cible.nom || cible.quoi} »`}
             sousTitre={cible.quoi}
-            erreur={null}
+            erreur={erreur}
             onFermer={onFermer}
             actions={
                 <Button
@@ -67,6 +69,7 @@ export function Nommage({ cible, interdit, onFermer, onEcrire }: Props) {
                 max={255}
                 value={icone}
                 onChange={setIcone}
+                onEntryErrorChange={(e) => setRejetee(e !== null)}
                 width="100%"
             />
         </Fenetre>

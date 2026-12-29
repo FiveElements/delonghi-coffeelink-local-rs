@@ -4,7 +4,6 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Slider } from '@astryxdesign/core/Slider';
@@ -13,8 +12,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
-import { Square } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import {
     bornes,
@@ -29,7 +27,15 @@ import {
 } from '../boissons';
 import { raison } from '../etat';
 
-function Curseur({ borne, valeur, onChange }: { borne: Borne; valeur: number; onChange: (v: number) => void }) {
+interface PropsCurseur {
+    borne: Borne;
+    valeur: number;
+    onChange: (v: number) => void;
+    /** La saisie est illisible, ou ne l'est plus : la valeur gardée n'est pas celle à l'écran. */
+    onRejet: (rejetee: boolean) => void;
+}
+
+function Curseur({ borne, valeur, onChange, onRejet }: PropsCurseur) {
     const { min, max, unit } = borne;
     const label = unit === 'ml' ? `${borne.label} (ml)` : borne.label;
     if (min === 0 && max === 1) {
@@ -60,6 +66,7 @@ function Curseur({ borne, valeur, onChange }: { borne: Borne; valeur: number; on
                 max={max}
                 value={valeur}
                 onChange={onChange}
+                onEntryErrorChange={(e) => onRejet(e !== null)}
                 width={88}
             />
         </HStack>
@@ -81,8 +88,10 @@ interface Props {
     onEnregistrer?: (nom: string, reglages: Reglage[]) => Promise<void>;
     /** Garde ces réglages dans la machine, pour ce profil. */
     onEcrire?: (reglages: Reglage[]) => void;
-    /** L'arrêt, quand une préparation est en cours : ce dialogue recouvre celui de la page. */
-    onArreter: (() => void) | null;
+    /** Le refus du dernier geste : ce dialogue recouvre celui de la page. */
+    refus: string | null;
+    /** L'arrêt, quand il y a quelque chose à arrêter : la page a le sien, recouvert lui aussi. */
+    arret?: ReactNode;
 }
 
 /** Règle une boisson dans les bornes que la machine a données, pour la préparer ou en faire une recette. */
@@ -96,7 +105,8 @@ export function Editeur({
     onPreparer,
     onEnregistrer,
     onEcrire,
-    onArreter,
+    refus,
+    arret,
 }: Props) {
     const toutes = bornes(boisson);
     const [valeurs, setValeurs] = useState<Record<number, number>>(() =>
@@ -112,6 +122,7 @@ export function Editeur({
         return boisson.composable ? INGREDIENTS.map((i) => i.quantite).filter((q) => estAbsent(depart, q)) : [];
     });
     const [nom, setNom] = useState(nomRecette ?? '');
+    const [rejets, setRejets] = useState<number[]>([]);
     const [envoi, setEnvoi] = useState(false);
     const [echec, setEchec] = useState<string | null>(null);
 
@@ -130,12 +141,18 @@ export function Editeur({
     const ingredients = INGREDIENTS.filter((i) => toutes.some((b) => b.id === i.quantite));
     const vide = boisson.composable && ingredients.every((i) => absents.includes(i.quantite));
 
+    const incomplet = !toutes.length || vide || rejets.length > 0;
+    const raisonBlocage = blocage ?? (rejets.length ? "Corriger d'abord la valeur refusée." : undefined);
+
     const curseur = (b: Borne) => (
         <Curseur
             key={b.id}
             borne={b}
             valeur={valeur(b)}
             onChange={(v) => setValeurs((avant) => ({ ...avant, [b.id]: v }))}
+            onRejet={(rejetee) =>
+                setRejets((avant) => [...avant.filter((id) => id !== b.id), ...(rejetee ? [b.id] : [])])
+            }
         />
     );
 
@@ -158,14 +175,7 @@ export function Editeur({
                 content={
                     <LayoutContent>
                         <VStack gap={5}>
-                            {onArreter && (
-                                <Button
-                                    label="Arrêter la préparation en cours"
-                                    variant="arret"
-                                    icon={<Icon icon={Square} fill="currentColor" />}
-                                    onClick={onArreter}
-                                />
-                            )}
+                            {arret}
                             {toutes.length === 0 && (
                                 <Banner
                                     status="warning"
@@ -208,40 +218,53 @@ export function Editeur({
                                     width="100%"
                                 />
                             )}
-                            {echec && <Banner status="error" title="Recette non enregistrée" description={echec} />}
                         </VStack>
                     </LayoutContent>
                 }
                 footer={
                     <LayoutFooter>
-                        <HStack gap={2} hAlign="end" wrap="wrap">
-                            {onEnregistrer && (
-                                <Button
-                                    label={nomRecette === undefined ? 'Enregistrer la recette' : 'Enregistrer'}
-                                    isLoading={envoi}
-                                    isDisabled={!nom.trim() || !toutes.length || vide}
-                                    onClick={() => void enregistrer()}
+                        <VStack gap={3}>
+                            {echec && (
+                                <Banner
+                                    role="alert"
+                                    status="error"
+                                    title="Recette non enregistrée"
+                                    description={echec}
                                 />
                             )}
-                            {onEcrire && (
-                                <Button
-                                    label="Écrire dans la machine"
-                                    variant="primary"
-                                    isDisabled={blocage !== null || !toutes.length || vide}
-                                    tooltip={blocage ?? undefined}
-                                    onClick={() => onEcrire(reglages)}
-                                />
+                            {refus && (
+                                <Banner role="alert" status="error" title="Demande refusée" description={refus} />
                             )}
-                            {onPreparer && (
-                                <Button
-                                    label="Préparer"
-                                    variant="primary"
-                                    isDisabled={blocage !== null || !toutes.length || vide}
-                                    tooltip={blocage ?? undefined}
-                                    onClick={() => onPreparer(reglages)}
-                                />
-                            )}
-                        </HStack>
+                            <HStack gap={2} hAlign="end" wrap="wrap">
+                                {onEnregistrer && (
+                                    <Button
+                                        label={nomRecette === undefined ? 'Enregistrer la recette' : 'Enregistrer'}
+                                        isLoading={envoi}
+                                        isDisabled={!nom.trim() || incomplet}
+                                        tooltip={rejets.length ? "Corriger d'abord la valeur refusée." : undefined}
+                                        onClick={() => void enregistrer()}
+                                    />
+                                )}
+                                {onEcrire && (
+                                    <Button
+                                        label="Écrire dans la machine"
+                                        variant="primary"
+                                        isDisabled={blocage !== null || incomplet}
+                                        tooltip={raisonBlocage}
+                                        onClick={() => onEcrire(reglages)}
+                                    />
+                                )}
+                                {onPreparer && (
+                                    <Button
+                                        label="Préparer"
+                                        variant="primary"
+                                        isDisabled={blocage !== null || incomplet}
+                                        tooltip={raisonBlocage}
+                                        onClick={() => onPreparer(reglages)}
+                                    />
+                                )}
+                            </HStack>
+                        </VStack>
                     </LayoutFooter>
                 }
             />

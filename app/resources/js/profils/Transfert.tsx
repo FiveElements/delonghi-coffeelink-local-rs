@@ -19,12 +19,13 @@ interface Props {
     emplacement: Emplacement;
     recettes: Recette[];
     interdit: string | null;
+    erreur: string | null;
     onFermer: () => void;
     onTransferer: (recette: Recette, perdus: string[]) => void;
 }
 
 /** Copie une recette de ce serveur dans un emplacement de la machine, à la place de ce qu'il contient. */
-export function Transfert({ emplacement, recettes, interdit, onFermer, onTransferer }: Props) {
+export function Transfert({ emplacement, recettes, interdit, erreur, onFermer, onTransferer }: Props) {
     const [choix, setChoix] = useState<string | undefined>(undefined);
     const vers = (r: Recette) => r.transfert.emplacements.find((e) => e.slot === emplacement.slot);
     const refusDe = (r: Recette) =>
@@ -39,7 +40,7 @@ export function Transfert({ emplacement, recettes, interdit, onFermer, onTransfe
         <Fenetre
             titre="Transférer une recette"
             sousTitre={`Vers « ${nomEmplacement(emplacement)} », emplacement ${emplacement.slot}`}
-            erreur={null}
+            erreur={erreur}
             onFermer={onFermer}
             actions={
                 <Button
