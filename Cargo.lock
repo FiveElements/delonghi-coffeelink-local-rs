@@ -518,11 +518,13 @@ dependencies = [
  "coffeelink-core",
  "coffeelink-runtime",
  "coffeelink-store",
+ "diesel",
  "laravel-rust",
  "rmcp",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "tokio",
 ]
 

@@ -136,7 +136,7 @@ pub async fn destroy(
 ) -> laravel::Result<Response> {
     let cible = id.clone();
     let retrait = en_base(&parc, &runtime, &base, move |parc, runtime, base| {
-        parc.modifier(runtime, base, || retirer(runtime, base, &cible))
+        parc.modifier(runtime, base, || retirer(parc, runtime, base, &cible))
     })
     .await?;
     let (machines, defaut) = en_base(&parc, &runtime, &base, liste).await?;
@@ -158,7 +158,7 @@ pub async fn destroy(
 }
 
 /// Le runtime la lâche d'abord : rien ne doit plus partir vers elle ni en revenir pendant qu'on efface.
-fn retirer(runtime: &Runtime, base: &Base, id: &str) -> coffeelink_store::Result<Retrait> {
+fn retirer(parc: &Parc, runtime: &Runtime, base: &Base, id: &str) -> coffeelink_store::Result<Retrait> {
     if !runtime.retirer(id) {
         return Ok(Retrait::Inconnue);
     }
@@ -171,6 +171,8 @@ fn retirer(runtime: &Runtime, base: &Base, id: &str) -> coffeelink_store::Result
         return Ok(Retrait::Supprimee);
     }
     let effacees = base.machine(id).reinitialiser()?;
+    // Ce qu'elle avait déposé et qui attend encore d'être rangé ne doit pas revenir.
+    parc.noter_videe(id, at);
     base.renommer_machine(id, None)?;
     // « Tout effacer » vaut aussi pour la session du compte, qui ne servait plus qu'à elle.
     let session = base.reglage::<Value>(SESSION)?.is_some();

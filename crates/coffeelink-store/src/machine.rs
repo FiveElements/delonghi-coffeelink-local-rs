@@ -1,12 +1,14 @@
 //! Les données d'une machine : aucune de ces opérations n'existe sans dire laquelle.
 
+use std::sync::{Mutex, PoisonError};
+
 use diesel::prelude::*;
 use diesel::upsert::excluded;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::schema::{bean_images, bean_systems, meta, props, recipes, stats};
-use crate::{Base, Objet, Result};
+use crate::{Base, Objet, Result, a_reecrire, analyser};
 
 /// Une propriété lue sur la machine.
 #[derive(Debug, Clone, PartialEq)]
@@ -70,44 +72,91 @@ pub struct Comptes {
 }
 
 pub struct DonneesMachine<'a> {
-    base: &'a Base,
+    acces: Acces<'a>,
     id: String,
+}
+
+enum Acces<'a> {
+    Base(&'a Base),
+    /// Dans la transaction ouverte par [`DonneesMachine::ensemble`].
+    Transaction(&'a Mutex<&'a mut SqliteConnection>),
 }
 
 impl<'a> DonneesMachine<'a> {
     pub(crate) fn new(base: &'a Base, id: String) -> Self {
-        Self { base, id }
+        Self { acces: Acces::Base(base), id }
+    }
+
+    /// Exécute `f` dans une seule transaction : tout ce qu'elle écrit entre, ou rien, et ce qu'elle lit
+    /// ne change pas entre-temps. ⚠️ Elle ne passe que par la machine reçue : la base est verrouillée.
+    pub fn ensemble<T>(&self, f: impl FnOnce(&DonneesMachine<'_>) -> Result<T>) -> Result<T> {
+        self.ecrire(|c| {
+            let c = Mutex::new(c);
+            f(&DonneesMachine { acces: Acces::Transaction(&c), id: self.id.clone() })
+        })
+    }
+
+    /// Pour une seule instruction.
+    fn lire<T>(&self, f: impl FnOnce(&mut SqliteConnection) -> Result<T>) -> Result<T> {
+        match &self.acces {
+            Acces::Base(base) => base.lire(f),
+            Acces::Transaction(c) => f(&mut c.lock().unwrap_or_else(PoisonError::into_inner)),
+        }
+    }
+
+    /// Tout ou rien.
+    fn ecrire<T>(&self, f: impl FnOnce(&mut SqliteConnection) -> Result<T>) -> Result<T> {
+        match &self.acces {
+            Acces::Base(base) => base.ecrire(f),
+            Acces::Transaction(c) => c.lock().unwrap_or_else(PoisonError::into_inner).transaction(f),
+        }
     }
 
     // --- valeurs diverses -----------------------------------------------------------------------
 
-    /// Une valeur illisible compte comme absente.
+    /// Une valeur illisible compte comme absente : pour la modifier, voir [`Self::meta_a_reecrire`].
     pub fn meta<T: DeserializeOwned>(&self, cle: &str) -> Result<Option<T>> {
-        self.base.lire(|c| self.lire_meta(c, cle))
+        self.lire(|c| self.lire_meta(c, cle))
+    }
+
+    /// La valeur qu'on va modifier puis ranger.
+    ///
+    /// # Errors
+    ///
+    /// Si elle est illisible : la croire absente l'effacerait.
+    pub fn meta_a_reecrire<T: DeserializeOwned>(&self, cle: &str) -> Result<Option<T>> {
+        self.lire(|c| self.relire_meta(c, cle))
     }
 
     pub fn metas(&self) -> Result<Vec<Meta>> {
-        let lignes: Vec<(String, String, i64)> = self.base.lire(|c| {
+        let lignes: Vec<(String, String, i64)> = self.lire(|c| {
             Ok(meta::table
                 .filter(meta::machine.eq(&self.id))
                 .select((meta::key, meta::value, meta::at))
                 .order(meta::key)
                 .load(c)?)
         })?;
-        lignes.into_iter().map(|(cle, v, at)| Ok(Meta { cle, valeur: serde_json::from_str(&v)?, at })).collect()
+        lignes.into_iter().map(|(cle, v, at)| Ok(Meta { cle, valeur: analyser(&v)?, at })).collect()
     }
 
     pub fn definir_meta(&self, cle: &str, valeur: &Value, at: i64) -> Result<()> {
-        self.base.lire(|c| self.ecrire_meta(c, cle, valeur, at))
+        self.lire(|c| self.ecrire_meta(c, cle, valeur, at))
     }
 
     pub fn effacer_meta(&self, cle: &str) -> Result<bool> {
-        self.base.lire(|c| Ok(diesel::delete(meta::table.find((&self.id, cle))).execute(c)? > 0))
+        self.lire(|c| Ok(diesel::delete(meta::table.find((&self.id, cle))).execute(c)? > 0))
     }
 
     fn lire_meta<T: DeserializeOwned>(&self, c: &mut SqliteConnection, cle: &str) -> Result<Option<T>> {
-        let texte: Option<String> = meta::table.find((&self.id, cle)).select(meta::value).first(c).optional()?;
-        Ok(texte.and_then(|t| serde_json::from_str(&t).ok()))
+        Ok(self.texte_meta(c, cle)?.and_then(|t| analyser(&t).ok()))
+    }
+
+    fn relire_meta<T: DeserializeOwned>(&self, c: &mut SqliteConnection, cle: &str) -> Result<Option<T>> {
+        a_reecrire(cle, self.texte_meta(c, cle)?)
+    }
+
+    fn texte_meta(&self, c: &mut SqliteConnection, cle: &str) -> Result<Option<String>> {
+        Ok(meta::table.find((&self.id, cle)).select(meta::value).first(c).optional()?)
     }
 
     fn ecrire_meta(&self, c: &mut SqliteConnection, cle: &str, valeur: &Value, at: i64) -> Result<()> {
@@ -170,7 +219,7 @@ impl<'a> DonneesMachine<'a> {
     // --- données lues sur la machine ------------------------------------------------------------
 
     pub fn enregistrer_propriete(&self, p: &Propriete) -> Result<()> {
-        self.base.ecrire(|c| {
+        self.ecrire(|c| {
             diesel::insert_into(props::table)
                 .values((
                     props::machine.eq(&self.id),
@@ -192,7 +241,7 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn propriete(&self, nom: &str) -> Result<Option<Propriete>> {
-        let ligne = self.base.lire(|c| {
+        let ligne = self.lire(|c| {
             Ok(props::table
                 .find((&self.id, nom))
                 .select((props::name, props::at, props::kind, props::data))
@@ -203,7 +252,7 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn proprietes(&self) -> Result<Vec<Propriete>> {
-        let lignes: Vec<_> = self.base.lire(|c| {
+        let lignes: Vec<_> = self.lire(|c| {
             Ok(props::table
                 .filter(props::machine.eq(&self.id))
                 .select((props::name, props::at, props::kind, props::data))
@@ -214,7 +263,7 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn enregistrer_profil(&self, p: &Profil) -> Result<()> {
-        self.base.ecrire(|c| {
+        self.ecrire(|c| {
             diesel::insert_into(bean_systems::table)
                 .values((
                     bean_systems::machine.eq(&self.id),
@@ -234,19 +283,19 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn profils(&self) -> Result<Vec<Profil>> {
-        let lignes: Vec<(i64, i64, String)> = self.base.lire(|c| {
+        let lignes: Vec<(i64, i64, String)> = self.lire(|c| {
             Ok(bean_systems::table
                 .filter(bean_systems::machine.eq(&self.id))
                 .select((bean_systems::idx, bean_systems::at, bean_systems::data))
                 .order(bean_systems::idx)
                 .load(c)?)
         })?;
-        lignes.into_iter().map(|(index, at, d)| Ok(Profil { index, at, data: serde_json::from_str(&d)? })).collect()
+        lignes.into_iter().map(|(index, at, d)| Ok(Profil { index, at, data: analyser(&d)? })).collect()
     }
 
     /// Une réponse de la machine porte plusieurs compteurs : ils entrent tous, ou aucun.
     pub fn enregistrer_statistiques(&self, releve: &[(i64, i64)], at: i64) -> Result<()> {
-        self.base.ecrire(|c| {
+        self.ecrire(|c| {
             for &(id, valeur) in releve {
                 diesel::insert_into(stats::table)
                     .values((stats::machine.eq(&self.id), stats::id.eq(id), stats::value.eq(valeur), stats::at.eq(at)))
@@ -260,7 +309,7 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn statistiques(&self) -> Result<Vec<Statistique>> {
-        self.base.lire(|c| {
+        self.lire(|c| {
             Ok(stats::table
                 .filter(stats::machine.eq(&self.id))
                 .select((stats::id, stats::value, stats::at))
@@ -273,8 +322,8 @@ impl<'a> DonneesMachine<'a> {
     ///
     /// Rend le précédent : c'est la paire qui dit ce qui a changé sur la machine.
     pub fn enregistrer_sommes(&self, releve: &Objet, at: i64) -> Result<Option<Objet>> {
-        self.base.ecrire(|c| {
-            let precedent: Option<Objet> = self.lire_meta(c, "checksums")?;
+        self.ecrire(|c| {
+            let precedent: Option<Objet> = self.relire_meta(c, "checksums")?;
             if let Some(p) = &precedent {
                 self.ecrire_meta(c, "checksumsPrev", &Value::Object(p.clone()), at)?;
             }
@@ -289,8 +338,8 @@ impl<'a> DonneesMachine<'a> {
 
     /// Range des réglages, par adresse, sans toucher aux autres. `source` dit d'où vient la valeur.
     pub fn noter_reglages(&self, releve: &[(u32, u32)], source: &str, at: i64) -> Result<()> {
-        self.base.ecrire(|c| {
-            let mut connus: Objet = self.lire_meta(c, "reglages")?.unwrap_or_default();
+        self.ecrire(|c| {
+            let mut connus: Objet = self.relire_meta(c, "reglages")?.unwrap_or_default();
             for (adresse, valeur) in releve {
                 connus.insert(adresse.to_string(), json!({ "value": valeur, "at": at, "source": source }));
             }
@@ -303,7 +352,7 @@ impl<'a> DonneesMachine<'a> {
     pub fn enregistrer_recette(&self, r: &Recette) -> Result<()> {
         let mut data = r.data.clone();
         data.insert("updatedAt".into(), r.at.into());
-        self.base.lire(|c| {
+        self.lire(|c| {
             diesel::insert_into(recipes::table)
                 .values((
                     recipes::machine.eq(&self.id),
@@ -320,22 +369,22 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn recettes(&self) -> Result<Vec<Recette>> {
-        let lignes: Vec<(String, i64, String)> = self.base.lire(|c| {
+        let lignes: Vec<(String, i64, String)> = self.lire(|c| {
             Ok(recipes::table
                 .filter(recipes::machine.eq(&self.id))
                 .select((recipes::id, recipes::at, recipes::data))
                 .order(recipes::at)
                 .load(c)?)
         })?;
-        lignes.into_iter().map(|(id, at, d)| Ok(Recette { id, at, data: serde_json::from_str(&d)? })).collect()
+        lignes.into_iter().map(|(id, at, d)| Ok(Recette { id, at, data: analyser(&d)? })).collect()
     }
 
     pub fn supprimer_recette(&self, id: &str) -> Result<bool> {
-        self.base.lire(|c| Ok(diesel::delete(recipes::table.find((&self.id, id))).execute(c)? > 0))
+        self.lire(|c| Ok(diesel::delete(recipes::table.find((&self.id, id))).execute(c)? > 0))
     }
 
     pub fn enregistrer_image(&self, id: &str, image: &Image) -> Result<()> {
-        self.base.lire(|c| {
+        self.lire(|c| {
             diesel::insert_into(bean_images::table)
                 .values((
                     bean_images::machine.eq(&self.id),
@@ -357,7 +406,7 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn image(&self, id: &str) -> Result<Option<Image>> {
-        self.base.lire(|c| {
+        self.lire(|c| {
             Ok(bean_images::table
                 .find((&self.id, id))
                 .select((bean_images::mime, bean_images::bytes, bean_images::at))
@@ -368,7 +417,7 @@ impl<'a> DonneesMachine<'a> {
 
     /// Les images présentes et leur date, sans charger leurs octets.
     pub fn dates_images(&self) -> Result<Vec<(String, i64)>> {
-        self.base.lire(|c| {
+        self.lire(|c| {
             Ok(bean_images::table
                 .filter(bean_images::machine.eq(&self.id))
                 .select((bean_images::id, bean_images::at))
@@ -378,18 +427,18 @@ impl<'a> DonneesMachine<'a> {
     }
 
     pub fn supprimer_image(&self, id: &str) -> Result<bool> {
-        self.base.lire(|c| Ok(diesel::delete(bean_images::table.find((&self.id, id))).execute(c)? > 0))
+        self.lire(|c| Ok(diesel::delete(bean_images::table.find((&self.id, id))).execute(c)? > 0))
     }
 
     // --- ensemble -------------------------------------------------------------------------------
 
     pub fn comptes(&self) -> Result<Comptes> {
-        self.base.lire(|c| self.compter(c))
+        self.lire(|c| self.compter(c))
     }
 
     /// Efface tout ce qui appartient à cette machine, clé LAN comprise, sans la retirer.
     pub fn reinitialiser(&self) -> Result<Comptes> {
-        self.base.ecrire(|c| {
+        self.ecrire(|c| {
             let efface = self.compter(c)?;
             diesel::delete(props::table.filter(props::machine.eq(&self.id))).execute(c)?;
             diesel::delete(bean_systems::table.filter(bean_systems::machine.eq(&self.id))).execute(c)?;
@@ -413,5 +462,5 @@ impl<'a> DonneesMachine<'a> {
 }
 
 fn en_propriete((nom, at, genre, data): (String, i64, Option<String>, String)) -> Result<Propriete> {
-    Ok(Propriete { nom, at, genre, data: serde_json::from_str(&data)? })
+    Ok(Propriete { nom, at, genre, data: analyser(&data)? })
 }

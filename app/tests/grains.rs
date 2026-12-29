@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use coffeelink_store::{Base, Objet, Profil, Propriete};
+use diesel::connection::SimpleConnection as _;
+use diesel::{Connection as _, SqliteConnection};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -129,6 +131,55 @@ async fn les_configurations_se_memorisent_se_modifient_et_s_oublient(app: Applic
     assert_eq!(app.delete("/api/beanpresets?id=b1").await.json(), json!({ "removed": true, "presets": [] }));
     assert_eq!(app.delete("/api/beanpresets?id=b1").await.json()["removed"], false);
     app.get("/api/beanpresets/image?id=b1").await.assert_status(404);
+}
+
+/// Une base sur disque, pour y écrire ce que le serveur n'écrirait jamais.
+fn sur_disque() -> (tempfile::TempDir, Application, SqliteConnection) {
+    let dossier = tempfile::tempdir().unwrap();
+    let chemin = dossier.path().join("lan-server.db").to_str().unwrap().to_owned();
+    drop(Base::ouvrir(chemin.as_ref()).unwrap());
+    let directe = SqliteConnection::establish(&chemin).unwrap();
+    (dossier, app::testing::configure().with_env("DATABASE_FILE", chemin).create(), directe)
+}
+
+#[laravel::test]
+async fn une_liste_coupee_par_node_se_garde_et_une_illisible_ne_s_ecrase_pas() {
+    let (_dossier, app, mut directe) = sur_disque();
+    let mut ranger = |cle: &str, valeur: &str| {
+        let sql = format!("INSERT OR REPLACE INTO meta VALUES('m1', '{cle}', '{valeur}', 1)");
+        directe.batch_execute(&sql).unwrap();
+    };
+    let fiche = json!({ "name": "Neuve", "grinder": 4, "temperature": 0, "aroma": 5, "roast": 1 });
+    ranger("beanPresets", r#"[{"id":"b1","name":"Grain \ud83e","inconnu":1}]"#);
+    let presets = app.post("/api/beanpresets").json(fiche.clone()).await.assert_ok().json()["presets"].clone();
+    assert_eq!((&presets[0]["name"], &presets[0]["inconnu"]), (&json!("Grain "), &json!(1)));
+    assert_eq!(presets[1]["id"], "b2");
+
+    for (cle, chemin, corps) in [
+        ("beanPresets", "beanpresets", fiche),
+        ("beanRoasts", "beans/visual", json!({ "index": 1, "roast": 2, "image": PNG })),
+    ] {
+        ranger(cle, "[{");
+        let refus = app.post(format!("/api/{chemin}")).json(corps).await;
+        refus.assert_status(500);
+        assert!(refus.json()["error"].as_str().unwrap().contains(cle));
+        app.delete("/api/beanpresets?id=b1").await.assert_status(500);
+    }
+    app.get("/api/beans/visual/image?index=1").await.assert_status(404);
+    let base = app.resolve::<Base>().await;
+    assert!(base.machine("m1").metas().is_err(), "les valeurs abîmées sont restées telles quelles");
+}
+
+#[laravel::test]
+async fn une_fiche_dont_la_photo_echoue_ne_change_pas() {
+    let (_dossier, app, mut directe) = sur_disque();
+    let panne = "CREATE TRIGGER panne BEFORE INSERT ON bean_images BEGIN SELECT RAISE(ABORT, 'panne'); END";
+    directe.batch_execute(panne).unwrap();
+    let fiche = json!({ "name": "Neuve", "grinder": 4, "temperature": 0, "aroma": 5, "roast": 1, "image": PNG });
+    app.post("/api/beanpresets").json(fiche).await.assert_status(500);
+    assert_eq!(app.get("/api/beanpresets").await.json()["presets"], json!([]));
+    app.post("/api/beans/visual").json(json!({ "index": 1, "roast": 2, "image": PNG })).await.assert_status(500);
+    assert_eq!(app.resolve::<Base>().await.machine("m1").meta::<Value>("beanRoasts").unwrap(), None);
 }
 
 #[laravel::test]

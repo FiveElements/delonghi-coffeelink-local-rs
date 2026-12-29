@@ -82,8 +82,9 @@ pub struct CleTrouvee {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Echec {
-    /// Le service n'a pas répondu : rien ne dit que ce qu'on lui a confié soit mauvais.
+    /// Pas de réponse, ou aucune qui juge ce qu'on lui a confié : il vaut peut-être encore.
     Injoignable(String),
+    /// Un refus explicite.
     Refuse(String),
 }
 
@@ -225,7 +226,8 @@ impl Cloud {
             Some(acces) => Ok(Jetons { acces, renouvellement: texte("refresh_token") }),
             None => {
                 let mots = texte("error").unwrap_or_default();
-                Err(Echec::service(quoi, format!("HTTP {statut} {mots}").trim_end(), secrets))
+                let echec = Echec::service(quoi, format!("HTTP {statut} {mots}").trim_end(), secrets);
+                Err(if matches!(statut, 400 | 401 | 403) { echec } else { Echec::Injoignable(echec.to_string()) })
             }
         }
     }
@@ -241,7 +243,8 @@ async fn lire(quoi: &str, requete: PendingRequest) -> Result<(u16, Value), Echec
         Echec::Injoignable(format!("{quoi} : {motif}"))
     })?;
     let statut = reponse.status().as_u16();
-    let corps = reponse.json().map_err(|_| Echec::Refuse(format!("{quoi} : réponse illisible (HTTP {statut})")))?;
+    let corps =
+        reponse.json().map_err(|_| Echec::Injoignable(format!("{quoi} : réponse illisible (HTTP {statut})")))?;
     Ok((statut, corps))
 }
 

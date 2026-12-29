@@ -1,4 +1,4 @@
-use laravel::http::middleware::LimitBody;
+use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
@@ -48,7 +48,9 @@ fn parc(route: &mut Router) {
     route.post("/machine", liaison::definir_adresse).middleware(corps);
     route.delete("/machine", liaison::oublier_adresse);
     route.get("/lankey", liaison::cle);
-    route.post("/lankey", liaison::decouvrir_cle).middleware(corps);
+    // La machine, puis jusqu'à quatre appels au compte de 20 s chacun : les 30 s d'usage le couperaient.
+    let long = Timeout::after(2.minutes());
+    route.post("/lankey", liaison::decouvrir_cle).middleware(corps).middleware(long);
     route.delete("/lankey", liaison::oublier_cle);
     route.get("/cloudsession", liaison::session);
     route.delete("/cloudsession", liaison::oublier_session);

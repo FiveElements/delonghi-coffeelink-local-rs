@@ -3,16 +3,17 @@
 //! Tout changement passe par [`Parc::modifier`] : la base d'abord, puis la liste entière relue et
 //! rendue au runtime. Il n'y a donc qu'une vérité, même après un échec à mi-chemin.
 
+use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use coffeelink_core::catalogue::{catalogue, fiche};
 use coffeelink_core::taches::{Genre, VueFile};
-use coffeelink_runtime::{ConfigMachine, Runtime, Vue, VueMachine};
+use coffeelink_runtime::{ConfigMachine, Donnee, Runtime, Vue, VueMachine};
 use coffeelink_store::{Base, MachineEnregistree, Objet, Result};
 use serde_json::{Value, json};
 
 use crate::config::coffeelink::{Coffeelink, Impose};
-use crate::grains;
+use crate::{enregistrement, grains};
 
 /// Le réglage global qui désigne la machine par défaut.
 pub const PAR_DEFAUT: &str = "defaultMachine";
@@ -21,11 +22,14 @@ pub struct Parc {
     config: Coffeelink,
     /// Deux changements simultanés pourraient sinon rendre au runtime la plus ancienne des listes.
     verrou: Mutex<()>,
+    /// Quand une machine a été vidée sans quitter la liste. Le runtime l'avait déjà lâchée : tout ce
+    /// qui a été lu jusque-là vient de l'appareil retiré.
+    videes: Mutex<HashMap<String, i64>>,
 }
 
 impl Parc {
     pub fn new(config: Coffeelink) -> Self {
-        Self { config, verrou: Mutex::new(()) }
+        Self { config, verrou: Mutex::new(()), videes: Mutex::default() }
     }
 
     /// Change la base, puis met le runtime d'accord avec elle. Bloquant.
@@ -36,6 +40,27 @@ impl Parc {
         let resultat = resultat?;
         suite?;
         Ok(resultat)
+    }
+
+    /// Range ce qu'une machine a déposé, puis en tient compte : un modèle ou un numéro de série tout
+    /// juste lu change ce que le runtime sait d'elle. Bloquant.
+    ///
+    /// Rend faux, sans rien écrire, si elle a été retirée ou vidée depuis : ses données reviendraient.
+    pub fn ranger(&self, runtime: &Runtime, base: &Base, donnee: &Donnee) -> Result<bool> {
+        self.modifier(runtime, base, || {
+            let id = donnee.machine.as_str();
+            let videe = self.videes.lock().unwrap_or_else(PoisonError::into_inner).get(id).copied();
+            if runtime.identifiant(Some(id)).is_err() || videe.is_some_and(|le| i128::from(donnee.at) <= i128::from(le))
+            {
+                return Ok(false);
+            }
+            enregistrement::ranger(base, donnee).map(|()| true)
+        })
+    }
+
+    /// À appeler dans [`Parc::modifier`], une fois la machine lâchée par le runtime.
+    pub fn noter_videe(&self, id: &str, at: i64) {
+        self.videes.lock().unwrap_or_else(PoisonError::into_inner).insert(id.into(), at);
     }
 
     /// La liaison actuelle d'une machine, réglages imposés compris.

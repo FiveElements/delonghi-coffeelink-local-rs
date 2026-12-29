@@ -407,11 +407,63 @@ ecrire("parametres.json", {
 const jetable = mkdtempSync(join(tmpdir(), "schema-"));
 process.env.DATA_DIR = jetable;
 process.env.DATABASE_FILE = "";
-await importer("store.ts");
+const { forMachine } = await importer("store.ts");
 const base = new DatabaseSync(join(jetable, "lan-server.db"));
 ecrire("schema-v4.json", {
   version: base.prepare("PRAGMA user_version").get().user_version,
   objets: base.prepare("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").all(),
 });
+
+// Ce que chaque sorte de lecture laisse en base. Les lignes de `server.ts` qui rangent sont exécutées
+// telles quelles, avec le vrai `store.ts` ; seule l'heure est figée.
+{
+  const P = await importer("profiles.ts"), { decodeSettings } = await importer("parametres.ts"), { identify, SERIAL_PROP } = await importer("machine-models.ts");
+  const texte = readFileSync(join(source, "server.ts"), "utf8").replaceAll("\r", "");
+  const extraire = (motif) => { const m = motif.exec(texte); if (!m) throw new Error(`introuvable dans server.ts : ${motif}`); return m[0]; };
+  const propriete = (genre) => extraire(new RegExp(`^ *m\\.store\\.putProp\\((name|SERIAL_PROP), \\{ at: Date\\.now\\(\\), kind: "${genre}".*$`, "m"));
+  const sortes = {
+    synchro: "const sy = P.decodeBeanSync(value);" + propriete("beanSync"),
+    grain: "const bs = P.decodeBeanSystem(value);" + propriete("beanSystem") + extraire(/m\.store\.putBeanSystem\(bs\);/),
+    sommes: "const cs = P.decodeChecksums(value);" + extraire(/m\.store\.putChecksums\(cs\);/),
+    reglages: "const st = decodeSettings(value);" + propriete("settings") + extraire(/noteReglages\(m, st\.entries, "propriété"\);/),
+    trame: "const st = decodeSettings(value);" + extraire(/noteReglages\(m, st\.entries, "trame 0x95"\);/),
+    ordre: "const r = P.decodePriorities(value);" + propriete("priority"),
+    modele: "const r = identify(value);" + propriete("serialNumber") + extraire(/m\.store\.setMeta\("model", .*$/m),
+  };
+  const noter = stripTypeScriptTypes(extraire(/^function noteReglages\([\s\S]*?^\}$/m));
+  const trame = (commande, ...o) => { const t = [0xd0, 0, commande, 0x0f, ...o, 0, 0]; t[1] = t.length - 1; return Buffer.from(sceller(t)).toString("base64"); };
+  const nom = (n) => [...n.padEnd(20, "\0")].flatMap((c) => [0, c.charCodeAt(0)]);
+  const lectures = {
+    synchro: [["d260_beansystem_sync_par", trame(0xa1, 1, 244, ...[44, 6363, 9058, 9300, 3, 7, 0, 0, 0, 0].flatMap((v) => [0, 0, v >> 8, v & 0xff]))]],
+    grain: [["d252_beansystem_2", trame(0xba, 2, ...nom("Maison"), 4, 3, 2, 0, 1, 1)]],
+    // Deux relevés : le premier passe dans `checksumsPrev`.
+    sommes: [["d272_checksums", trame(0xa3, 0, 1, 0, 2, 0, 3, 0, 4)], ["d272_checksums", trame(0xa3, 0, 1, 0, 9, 0, 3, 0, 5)]],
+    reglages: [["d280_machine_sett", trame(0x95, 0, 63, 0, 0, 0, 0x14)], ["d281_machine_sett", trame(0x95, 0, 61, 0, 0, 0, 2)]],
+    trame: [["data_response", trame(0x95, 0, 61, 0, 0, 0, 2)]],
+    ordre: [["d261_1_rec_priority", trame(0xa8, 1, 7, 1, 200)]],
+    modele: [[SERIAL_PROP, Buffer.concat([Buffer.alloc(6), Buffer.from("717072FICTIF0000012")]).toString("base64")]],
+  };
+  const heure = Date.now, bd = new DatabaseSync(join(jetable, "lan-server.db"));
+  const cas = Object.entries(sortes).map(([sorte, code]) => {
+    const ranger = new Function("m", "name", "value", "P", "decodeSettings", "identify", "SERIAL_PROP", `${noter}\n${code}`);
+    for (const table of ["props", "bean_systems", "meta"]) bd.exec(`DELETE FROM ${table}`);
+    const recues = lectures[sorte].map(([name, valeur], i) => {
+      const at = 1700000000000 + i;
+      Date.now = () => at;
+      ranger({ store: forMachine("m1") }, name, valeur, P, decodeSettings, identify, SERIAL_PROP);
+      return { nom: name, valeur, at };
+    });
+    Date.now = heure;
+    const lignes = (sql) => bd.prepare(sql).all().map((l) => Object.entries(l).map(([c, v]) => (c === "data" || c === "value" ? JSON.parse(v) : v)));
+    return { sorte, lectures: recues, lignes: {
+      props: lignes("SELECT name, at, kind, data FROM props ORDER BY name"),
+      grains: lignes("SELECT idx, at, data FROM bean_systems ORDER BY idx"),
+      meta: lignes("SELECT key, value, at FROM meta ORDER BY key"),
+    } };
+  });
+  bd.close();
+  ecrire("enregistrement.json", cas);
+}
+
 base.close();
 process.on("exit", () => { try { rmSync(jetable, { recursive: true, force: true }); } catch {} });

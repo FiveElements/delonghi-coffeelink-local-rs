@@ -4,8 +4,6 @@
 //! La machine ne connaît ni photo ni torréfaction. Le visuel d'un emplacement suit donc son
 //! **index**, pas le café qui s'y trouve. Tout est rangé comme dans la version Node.js.
 
-use std::sync::{Mutex, PoisonError};
-
 use coffeelink_runtime::photo::Photo;
 use coffeelink_runtime::protocole_grains::{AROME, MOUTURE, PROPRIETE_SYNC, Reglages, TEMPERATURE, tronquer_nom};
 use coffeelink_store::{DonneesMachine, Image, Objet, Profil, Result};
@@ -13,9 +11,6 @@ use serde_json::{Value, json};
 
 const FICHES: &str = "beanPresets";
 const TORREFACTIONS: &str = "beanRoasts";
-
-/// Ces listes se relisent pour se réécrire : deux enregistrements simultanés en perdraient un.
-static ECRITURE: Mutex<()> = Mutex::new(());
 
 /// Ce que devient la photo lors d'un enregistrement.
 pub enum Changement {
@@ -105,17 +100,13 @@ fn actif(profils: &[Profil], choisi: Option<i64>) -> Value {
 }
 
 pub fn fiches(machine: &DonneesMachine<'_>) -> Result<Vec<Objet>> {
-    let mut fiches = lire_fiches(machine)?;
+    let mut fiches: Vec<Objet> = machine.meta(FICHES)?.unwrap_or_default();
     let dates = machine.dates_images()?;
     for fiche in &mut fiches {
         let image = date(&dates, identifiant(fiche));
         fiche.insert("imageAt".into(), image.into());
     }
     Ok(fiches)
-}
-
-fn lire_fiches(machine: &DonneesMachine<'_>) -> Result<Vec<Objet>> {
-    Ok(machine.meta(FICHES)?.unwrap_or_default())
 }
 
 fn ecrire_fiches(machine: &DonneesMachine<'_>, fiches: Vec<Objet>, at: i64) -> Result<()> {
@@ -128,43 +119,45 @@ fn identifiant(fiche: &Objet) -> &str {
 
 /// Mémorise une configuration et rend son identifiant. Rien n'est envoyé à la machine.
 pub fn memoriser(machine: &DonneesMachine<'_>, fiche: Fiche, at: i64) -> Result<String> {
-    let _verrou = ECRITURE.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut fiches = lire_fiches(machine)?;
-    let connue = fiche.id.and_then(|id| fiches.iter().position(|f| identifiant(f) == id));
-    let i = connue.unwrap_or_else(|| {
-        let numeros = fiches.iter().filter_map(|f| identifiant(f).strip_prefix('b')?.parse::<u64>().ok());
-        let id = format!("b{}", numeros.max().unwrap_or(0) + 1);
-        fiches.push(Objet::from_iter([("id".into(), id.into()), ("createdAt".into(), at.into())]));
-        fiches.len() - 1
-    });
-    let r = fiche.reglages;
-    fiches[i].extend([
-        ("name".into(), tronquer_nom(&fiche.nom).into()),
-        ("grinder".into(), r.mouture().into()),
-        ("temperature".into(), r.temperature().into()),
-        ("aroma".into(), r.arome().into()),
-        ("roast".into(), fiche.torrefaction.into()),
-        ("at".into(), at.into()),
-    ]);
-    let id = identifiant(&fiches[i]).to_owned();
-    ecrire_fiches(machine, fiches, at)?;
-    changer_photo(machine, &id, fiche.photo, at)?;
-    Ok(id)
+    machine.ensemble(|machine| {
+        let mut fiches: Vec<Objet> = machine.meta_a_reecrire(FICHES)?.unwrap_or_default();
+        let connue = fiche.id.and_then(|id| fiches.iter().position(|f| identifiant(f) == id));
+        let i = connue.unwrap_or_else(|| {
+            let numeros = fiches.iter().filter_map(|f| identifiant(f).strip_prefix('b')?.parse::<u64>().ok());
+            let id = format!("b{}", numeros.max().unwrap_or(0) + 1);
+            fiches.push(Objet::from_iter([("id".into(), id.into()), ("createdAt".into(), at.into())]));
+            fiches.len() - 1
+        });
+        let r = fiche.reglages;
+        fiches[i].extend([
+            ("name".into(), tronquer_nom(&fiche.nom).into()),
+            ("grinder".into(), r.mouture().into()),
+            ("temperature".into(), r.temperature().into()),
+            ("aroma".into(), r.arome().into()),
+            ("roast".into(), fiche.torrefaction.into()),
+            ("at".into(), at.into()),
+        ]);
+        let id = identifiant(&fiches[i]).to_owned();
+        ecrire_fiches(machine, fiches, at)?;
+        changer_photo(machine, &id, fiche.photo, at)?;
+        Ok(id)
+    })
 }
 
 /// Oublie une configuration et sa photo. Rend faux si elle n'existait plus.
 pub fn oublier(machine: &DonneesMachine<'_>, id: &str, at: i64) -> Result<bool> {
-    let _verrou = ECRITURE.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut fiches = lire_fiches(machine)?;
-    let avant = fiches.len();
-    fiches.retain(|f| identifiant(f) != id);
-    if fiches.len() == avant {
-        return Ok(false);
-    }
-    ecrire_fiches(machine, fiches, at)?;
-    // Un identifiant peut resservir : il ne doit pas retrouver l'ancienne photo.
-    machine.supprimer_image(id)?;
-    Ok(true)
+    machine.ensemble(|machine| {
+        let mut fiches: Vec<Objet> = machine.meta_a_reecrire(FICHES)?.unwrap_or_default();
+        let avant = fiches.len();
+        fiches.retain(|f| identifiant(f) != id);
+        if fiches.len() == avant {
+            return Ok(false);
+        }
+        ecrire_fiches(machine, fiches, at)?;
+        // Un identifiant peut resservir : il ne doit pas retrouver l'ancienne photo.
+        machine.supprimer_image(id)?;
+        Ok(true)
+    })
 }
 
 /// Change le visuel d'un emplacement et rend la date de sa photo. Rien n'est envoyé à la machine.
@@ -175,16 +168,17 @@ pub fn illustrer(
     photo: Changement,
     at: i64,
 ) -> Result<Option<i64>> {
-    let _verrou = ECRITURE.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut torrefactions: Objet = machine.meta(TORREFACTIONS)?.unwrap_or_default();
-    match torrefaction {
-        Some(niveau) => torrefactions.insert(index.to_string(), niveau.into()),
-        None => torrefactions.remove(&index.to_string()),
-    };
-    machine.definir_meta(TORREFACTIONS, &Value::Object(torrefactions), at)?;
-    let cle = cle_emplacement(index);
-    changer_photo(machine, &cle, photo, at)?;
-    Ok(date(&machine.dates_images()?, &cle))
+    machine.ensemble(|machine| {
+        let mut torrefactions: Objet = machine.meta_a_reecrire(TORREFACTIONS)?.unwrap_or_default();
+        match torrefaction {
+            Some(niveau) => torrefactions.insert(index.to_string(), niveau.into()),
+            None => torrefactions.remove(&index.to_string()),
+        };
+        machine.definir_meta(TORREFACTIONS, &Value::Object(torrefactions), at)?;
+        let cle = cle_emplacement(index);
+        changer_photo(machine, &cle, photo, at)?;
+        Ok(date(&machine.dates_images()?, &cle))
+    })
 }
 
 fn changer_photo(machine: &DonneesMachine<'_>, cle: &str, photo: Changement, at: i64) -> Result<()> {

@@ -11,6 +11,7 @@
 
 mod diagnostic;
 mod jetons;
+mod lecture;
 mod machine;
 mod schema;
 
@@ -26,6 +27,7 @@ use serde_json::{Map, Value};
 
 pub use diagnostic::Diagnostic;
 pub use jetons::Jeton;
+use lecture::analyser;
 pub use machine::{CleLan, Comptes, DonneesMachine, Image, Meta, Profil, Propriete, Recette, Statistique};
 use schema::{machines, settings};
 
@@ -50,6 +52,9 @@ pub enum Erreur {
     Dossier(#[from] std::io::Error),
     #[error("ligne illisible : {0}")]
     Json(#[from] serde_json::Error),
+    /// Une valeur qu'on allait modifier puis ranger. Seule sa clé est citée.
+    #[error("« {0} » est illisible dans la base : rien n'a été changé, pour ne pas l'effacer")]
+    Illisible(String),
     #[error("chemin de base invalide : il doit être en UTF-8")]
     Chemin,
     #[error("base en schéma v{0}, plus récente que ce serveur (v{VERSION_SCHEMA})")]
@@ -156,7 +161,7 @@ impl Base {
     pub fn renommer_machine(&self, id: &str, label: Option<&str>) -> Result<()> {
         self.ecrire(|c| {
             let texte: Option<String> = machines::table.find(id).select(machines::data).first(c).optional()?;
-            let mut data: Objet = serde_json::from_str(&texte.ok_or_else(|| Erreur::MachineInconnue(id.into()))?)?;
+            let mut data: Objet = analyser(&texte.ok_or_else(|| Erreur::MachineInconnue(id.into()))?)?;
             data.insert("label".into(), label.into());
             diesel::update(machines::table.find(id))
                 .set(machines::data.eq(serde_json::to_string(&data)?))
@@ -218,22 +223,28 @@ fn creer_schema(c: &mut SqliteConnection) -> Result<()> {
 
 fn lister_machines(c: &mut SqliteConnection) -> Result<Vec<MachineEnregistree>> {
     let lignes: Vec<(String, i64, String)> = machines::table.order((machines::cree, machines::id)).load(c)?;
-    lignes
-        .into_iter()
-        .map(|(id, cree, data)| Ok(MachineEnregistree { id, cree, data: serde_json::from_str(&data)? }))
-        .collect()
+    lignes.into_iter().map(|(id, cree, data)| Ok(MachineEnregistree { id, cree, data: analyser(&data)? })).collect()
 }
 
 fn plus_haut_numero(c: &mut SqliteConnection) -> Result<i64> {
     let ids: Vec<String> = machines::table.select(machines::id).load(c)?;
     let utilises = ids.iter().filter_map(|id| id.strip_prefix('m')?.parse::<i64>().ok());
-    let memorise = lire_reglage::<i64>(c, SEQUENCE)?.unwrap_or(0);
+    // Illisible, elle ne compte pas pour zéro : un identifiant resservirait.
+    let memorise = a_reecrire::<i64>(SEQUENCE, texte_reglage(c, SEQUENCE)?)?.unwrap_or(0);
     Ok(utilises.fold(memorise, i64::max))
 }
 
 fn lire_reglage<T: DeserializeOwned>(c: &mut SqliteConnection, cle: &str) -> Result<Option<T>> {
-    let texte: Option<String> = settings::table.find(cle).select(settings::value).first(c).optional()?;
-    Ok(texte.and_then(|t| serde_json::from_str(&t).ok()))
+    Ok(texte_reglage(c, cle)?.and_then(|t| analyser(&t).ok()))
+}
+
+fn texte_reglage(c: &mut SqliteConnection, cle: &str) -> Result<Option<String>> {
+    Ok(settings::table.find(cle).select(settings::value).first(c).optional()?)
+}
+
+/// Une valeur relue pour être réécrite : illisible, elle n'est pas absente.
+fn a_reecrire<T: DeserializeOwned>(cle: &str, texte: Option<String>) -> Result<Option<T>> {
+    texte.map(|t| analyser(&t).map_err(|_| Erreur::Illisible(cle.into()))).transpose()
 }
 
 fn definir_reglage(c: &mut SqliteConnection, cle: &str, valeur: &Value, at: i64) -> Result<()> {
